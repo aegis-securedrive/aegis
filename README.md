@@ -1,5 +1,6 @@
-# Installation
+## Installation
 Requires Docker
-'''bash
+
+```bash
 docker-compose up -d --build
-'''
+```
