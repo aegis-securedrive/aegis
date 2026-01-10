@@ -43,6 +43,7 @@ class Folder(Base):
     id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String, nullable=False)
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
+    public: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     files: Mapped[List["FolderFile"]] = relationship(back_populates="folder")
@@ -68,6 +69,7 @@ class UserFolder(Base):
     folder: Mapped["Folder"] = relationship(back_populates="user_folders")
 
 
+# FolderFile
 class FolderFile(Base):
     __tablename__ = "folder_files"
 
@@ -82,6 +84,7 @@ class FolderFile(Base):
     folder: Mapped["Folder"] = relationship(back_populates="files")
 
 
+# Share model
 class Share(Base):
     __tablename__ = "shares"
     id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
