@@ -1,9 +1,5 @@
 from pydantic import BaseModel, EmailStr
 
-# Checking Email
-class EmailCheck(BaseModel):
-    email: EmailStr
-
 # Register User
 class RegisterUser(BaseModel):
     email: EmailStr

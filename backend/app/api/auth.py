@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.core.database import get_db
-from app.schemas.auth_schemas import RegisterUser, LoginUser, EmailCheck
+from app.schemas.auth_schemas import RegisterUser, LoginUser
 from app.schemas.folder_schemas import FolderBase, UserFolderBase
-from app.utils.auth_utils import verify_token, create_access_token, get_password_hash
+from app.utils.auth_utils import create_access_token, get_password_hash
 from app.services.auth_services import create_new_user, get_user_by_email, authenticate_user
 from app.services.folder_services import create_folder, create_user_folder
 
@@ -24,7 +24,7 @@ def register(user_data: RegisterUser, db: Session = Depends(get_db)):
         creator_id=new_user.id
     )
 
-    user_folder = create_user_folder(
+    create_user_folder(
         db,
         UserFolderBase(
             folder_id=root_folder.id,
