@@ -17,8 +17,10 @@ psycopg2-binary==2.9.11
 pydantic==2.12.5
 pydantic-settings==2.12.0
 pydantic_core==2.41.5
+pydantic[email]
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.1
+python-jose==3.5.0
 python-multipart==0.0.21
 PyYAML==6.0.3
 s3transfer==0.16.0
@@ -33,3 +35,5 @@ uvicorn==0.40.0
 uvloop==0.22.1
 watchfiles==1.1.1
 websockets==15.0.1
+passlib[argon2]
+PyJWT

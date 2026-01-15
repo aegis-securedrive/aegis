@@ -1,35 +1,32 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
+import React, { useState } from 'react';
+import Navbar from './components/Landing/Navbar';
+import Hero from './components/Landing/Hero';
+import Features from './components/Landing/Features';
+import Auth from './components/Pages/Auth';
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [view, setView] = useState('landing');
+
+  if (view === 'login' || view === 'register') {
+    return <Auth type={view} onBack={() => setView('landing')} onSwitch={setView} />;
+  }
 
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.jsx</code> and save to test HMR
+    /* Add bg-slate-950 here to ensure no white gaps appear */
+    <div className="min-h-screen bg-slate-950 text-slate-200 selection:bg-blue-500/30">
+      <Navbar onLogin={() => setView('login')} onRegister={() => setView('register')} />
+      <main>
+        <Hero onGetStarted={() => setView('register')} />
+        <Features />
+      </main>
+      
+      {/* Dark Footer */}
+      <footer className="py-12 border-t border-white/5 bg-slate-950 text-center">
+        <p className="text-slate-500 text-sm font-medium">
+          &copy; 2026 Aegis Vault. All data is locally encrypted.
         </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
-  )
+      </footer>
+    </div>
+  );
 }
-
-export default App
+export default App;

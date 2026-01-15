@@ -26,6 +26,7 @@ services:
       SECRET_KEY: ${SECRET_KEY}
       ALGORITHM: ${ALGORITHM}
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES}
+      WATCHFILES_FORCE_COLORS: true # Remove after development
     depends_on:
       - db
     ports:
