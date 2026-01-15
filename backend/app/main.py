@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import create_engine
 from app.core.config import settings
-from app.api import auth
+from app.api.v1 import routes
 app = FastAPI()
 
 origins = [
@@ -17,7 +17,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(auth.router)
+app.include_router(routes.routers)
 
 @app.get("/")
 def status():

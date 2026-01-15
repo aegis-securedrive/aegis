@@ -7,7 +7,7 @@ from app.utils.auth_utils import create_access_token, get_password_hash
 from app.services.auth_services import create_new_user, get_user_by_email, authenticate_user
 from app.services.folder_services import create_folder, create_user_folder
 
-router = APIRouter(prefix="/auth", tags=["Authentication"])
+router = APIRouter(prefix="/auth", tags=["Authentication Services"])
 
 # Register route
 @router.post("/register")

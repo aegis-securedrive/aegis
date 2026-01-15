@@ -59,7 +59,7 @@ class UserFolder(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
 
     encrypted_folder_key: Mapped[str] = mapped_column(String, nullable=False, default="placeholder")
-    parent_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("user_folders.id"))
+    parent_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("user_folders.id"), nullable=True)
     path: Mapped[Ltree] = mapped_column(LtreeType, index=True, nullable=False)
 
     readonly: Mapped[bool] = mapped_column(Boolean, default=False)
