@@ -1,5 +1,3 @@
-import boto3
-from botocore.config import Config
 from app.core.config import settings
 from app.core.dependencies import s3_client
 

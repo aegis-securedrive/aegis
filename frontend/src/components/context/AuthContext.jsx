@@ -1,0 +1,66 @@
+import { createContext, useState, useContext, useEffect } from 'react';
+import { getFromDB, clearDB, saveToDB } from '../../utils/indexdb'; // Adjust path as needed
+import { API_BASE_URL } from '../../utils/api';
+
+const AuthContext = createContext();
+
+export const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  const [masterKey, setMasterKey] = useState(null);
+
+  useEffect(() => {
+    const initAuth = async () => {
+      try {
+        const userData = await getFromDB('user_data');
+        
+        if (userData) {
+          setUser(userData);
+          setIsAuthenticated(true);
+        }
+      } catch (err) {
+        console.error("Failed to restore session:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+    initAuth();
+  }, []);
+
+  const login = async (userData, keys, derivedMasterKey) => {
+    await saveToDB('user_data', userData);
+    await saveToDB('rsa_public_key', keys.rsa_public_key);
+    await saveToDB('rsa_encrypted_private_key', keys.rsa_encrypted_private_key);
+
+    setMasterKey(derivedMasterKey);
+
+    setUser(userData);
+    setIsAuthenticated(true);
+  };
+
+  const logout = async () => {
+    try {
+      await fetch(`${API_BASE_URL}/auth/logout`, {
+        method: 'POST',
+        credentials: 'include'
+      });
+    } catch (e) {
+      console.error('Server logout failed');
+    }
+    
+    await clearDB();
+    setUser(null);
+    setMasterKey(null);
+    setIsAuthenticated(false);
+  };
+
+  return (
+    <AuthContext.Provider value={{ isAuthenticated, user, masterKey, setMasterKey, login, logout, loading }}>
+      {!loading && children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => useContext(AuthContext);

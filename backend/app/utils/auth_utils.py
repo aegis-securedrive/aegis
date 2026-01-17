@@ -1,6 +1,6 @@
 import jwt
 from datetime import timezone, datetime, timedelta
-from fastapi import HTTPException, status
+from fastapi import HTTPException, status, Cookie
 from app.core.config import settings
 from passlib.context import CryptContext
 
@@ -16,16 +16,23 @@ def create_access_token(data: dict):
 
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
-# Verifying JWT Token
-def verify_token(token: str):
+# Get current user dependency
+def get_current_user(token: str = Cookie(None)):
+    if not token:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session expired")
+    
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        return payload
+        user_id: str = payload.get("sub")
+        if user_id is None:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid identity")
+        return user_id
     except jwt.PyJWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Could not validate credentials",
         )
+
 
 # Hash password in backend (double hash)
 password_context = CryptContext(schemes=["argon2"])
