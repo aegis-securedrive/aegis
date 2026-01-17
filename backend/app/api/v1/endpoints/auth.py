@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Response
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.schemas.auth_schemas import RegisterUser, LoginUser
@@ -43,7 +43,7 @@ def register(user_data: RegisterUser, db: Session = Depends(get_db)):
 
 # Login Route
 @router.post("/login")
-def login(login_data: LoginUser, db: Session = Depends(get_db)):
+def login(login_data: LoginUser, response: Response, db: Session = Depends(get_db)):
     user = authenticate_user(db, login_data.email, login_data.auth_hash)
 
     if not user:
@@ -54,9 +54,17 @@ def login(login_data: LoginUser, db: Session = Depends(get_db)):
     
     access_token = create_access_token(data={"sub": str(user.id)})
 
+    response.set_cookie(
+        key="access_token",
+        value=access_token,
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        max_age=43200
+    )
+
     return {
         "access_token": access_token,
-        "token_type": "bearer",
         "user": {
             "id": user.id,
             "username": user.username,
@@ -67,3 +75,14 @@ def login(login_data: LoginUser, db: Session = Depends(get_db)):
             "rsa_encrypted_private_key": user.rsa_encrypted_private_key
         }
     }
+
+@router.post('/logout')
+def logout(response: Response):
+    response.delete_cookie(
+        key='access_token',
+        httponly=True,
+        secure=True,
+        samesite='lax'
+    )
+
+    return {'detail': 'Logged out successfully'}

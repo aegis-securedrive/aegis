@@ -4,6 +4,7 @@ from app.core.database import get_db
 from app.schemas import file_schemas
 from app.services import file_services
 from app.utils import s3_utils
+from app.utils.auth_utils import get_current_user
 from math import ceil
 
 router = APIRouter(prefix="/files", tags=["File services"])
@@ -11,7 +12,7 @@ router = APIRouter(prefix="/files", tags=["File services"])
 
 @router.post("/upload", response_model=file_schemas.UploadResponse)
 async def upload_file(
-    payload: file_schemas.RequestUpload, db: Session = Depends(get_db)
+    payload: file_schemas.RequestUpload, db: Session = Depends(get_db), current_user: str = Depends(get_current_user)
 ):
     response = await file_services.initiate_upload(
         db, payload.user_id, payload.file_name, payload.file_size, payload.folder_id

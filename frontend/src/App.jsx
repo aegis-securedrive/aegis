@@ -1,32 +1,30 @@
-import React, { useState } from 'react';
-import Navbar from './components/Landing/Navbar';
-import Hero from './components/Landing/Hero';
-import Features from './components/Landing/Features';
-import Auth from './components/Pages/Auth';
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider } from './components/context/AuthContext';
+import { RootHandler } from './components/Shared/RootHandler';
+import LandingLayout from './components/Landing/LandingLayout';
+import Register from './components/Pages/Register';
+import Login from './components/Pages/Login';
 
-function App() {
-  const [view, setView] = useState('landing');
-
-  if (view === 'login' || view === 'register') {
-    return <Auth type={view} onBack={() => setView('landing')} onSwitch={setView} />;
-  }
-
+const App = () => {
   return (
-    /* Add bg-slate-950 here to ensure no white gaps appear */
-    <div className="min-h-screen bg-slate-950 text-slate-200 selection:bg-blue-500/30">
-      <Navbar onLogin={() => setView('login')} onRegister={() => setView('register')} />
-      <main>
-        <Hero onGetStarted={() => setView('register')} />
-        <Features />
-      </main>
-      
-      {/* Dark Footer */}
-      <footer className="py-12 border-t border-white/5 bg-slate-950 text-center">
-        <p className="text-slate-500 text-sm font-medium">
-          &copy; 2026 Aegis Vault. All data is locally encrypted.
-        </p>
-      </footer>
-    </div>
+    <AuthProvider>
+      <Router>
+        <Routes>
+          {/* This single route now handles both Home and Dashboard */}
+          <Route path="/" element={<RootHandler />} />
+          
+          {/* Auth pages remain on their own paths */}
+          <Route path="/register" element={<LandingLayout><Register /></LandingLayout>} />
+          <Route path="/login" element={<LandingLayout><Login /></LandingLayout>} />
+          
+          {/* Redirect any old /dashboard links or typos back to root */}
+          <Route path="/dashboard" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Router>
+    </AuthProvider>
   );
-}
+};
+
 export default App;
