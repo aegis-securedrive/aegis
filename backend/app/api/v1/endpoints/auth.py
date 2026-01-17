@@ -64,7 +64,6 @@ def login(login_data: LoginUser, response: Response, db: Session = Depends(get_d
     )
 
     return {
-        "access_token": access_token,
         "user": {
             "id": user.id,
             "username": user.username,
