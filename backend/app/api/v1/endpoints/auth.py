@@ -30,7 +30,7 @@ def register(user_data: RegisterUser, db: Session = Depends(get_db)):
             folder_id=root_folder.id,
             user_id=new_user.id,
             encrypted_folder_key=user_data.rsa_encrypted_folder_key,
-            path="root",
+            path=str(root_folder.id).replace("-", "_"),
             readonly=False
         )
     )
