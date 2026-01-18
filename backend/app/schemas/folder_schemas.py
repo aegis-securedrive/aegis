@@ -1,7 +1,10 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, BeforeValidator, ConfigDict
 from uuid import UUID
-from typing import Optional
+from typing import Optional, Annotated
 from datetime import datetime
+
+LtreeStr = Annotated[str, BeforeValidator(lambda v: str(v) if v is not None else v)]
+
 # Base Folder
 class FolderBase(BaseModel):
     name: str
@@ -19,10 +22,18 @@ class UserFolderBase(BaseModel):
     user_id: UUID
     encrypted_folder_key: str
     parent_id: Optional[UUID] = None
-    path: str
+    path: LtreeStr
     readonly: bool = False
 
 # User Folder Read
 class UserFolderRead(UserFolderBase):
     id: UUID
     created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+# Folder creation request schema
+class FolderCreateRequest(BaseModel):
+    name: str
+    encrypted_folder_key: str
+    parent_user_folder_id: Optional[UUID] = None
