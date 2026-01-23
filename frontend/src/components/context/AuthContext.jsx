@@ -1,5 +1,5 @@
 import { createContext, useState, useContext, useEffect } from 'react';
-import { getFromDB, clearDB, saveToDB } from '../../utils/indexdb'; // Adjust path as needed
+import { getFromDB, clearDB, saveToDB } from '../../utils/indexdb';
 import { API_BASE_URL } from '../../utils/api';
 
 const AuthContext = createContext();
@@ -7,6 +7,7 @@ const AuthContext = createContext();
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [processing, setProcessing] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const [masterKey, setMasterKey] = useState(null);
@@ -30,17 +31,27 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const login = async (userData, keys, derivedMasterKey) => {
-    await saveToDB('user_data', userData);
-    await saveToDB('rsa_public_key', keys.rsa_public_key);
-    await saveToDB('rsa_encrypted_private_key', keys.rsa_encrypted_private_key);
+    const startTime = Date.now();
 
-    setMasterKey(derivedMasterKey);
+      await saveToDB('user_data', userData);
+      await saveToDB('rsa_public_key', keys.rsa_public_key);
+      await saveToDB('rsa_encrypted_private_key', keys.rsa_encrypted_private_key);
 
-    setUser(userData);
-    setIsAuthenticated(true);
+      setMasterKey(derivedMasterKey);
+      setUser(userData);
+      setIsAuthenticated(true);
+
+      const minAnimationTime = 4000;
+      const elapsedTime = Date.now() - startTime;
+      const remainingTime = Math.max(0, minAnimationTime - elapsedTime);
+
+      setTimeout(() => {
+        setProcessing(false);
+      }, remainingTime);
   };
 
   const logout = async () => {
+    setProcessing(true);
     try {
       await fetch(`${API_BASE_URL}/auth/logout`, {
         method: 'POST',
@@ -54,10 +65,11 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
     setMasterKey(null);
     setIsAuthenticated(false);
+    setProcessing(false);
   };
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, user, masterKey, setMasterKey, login, logout, loading }}>
+    <AuthContext.Provider value={{ isAuthenticated, user, masterKey, setMasterKey, login, logout, loading, processing , setProcessing }}>
       {!loading && children}
     </AuthContext.Provider>
   );
