@@ -41,11 +41,16 @@ services:
   frontend:
     build:
       context: ./frontend
+      target: build  # <--- CRITICAL: Stops at the Node.js stage
       args:
         - VITE_API_URL=${VITE_API_URL}
     container_name: frontend
     ports:
-      - "80:80"
+      - "80:5173"    # Map your computer's port 80 to Vite's 5173
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    command: npm run dev # Now npm will be found!
     depends_on:
       - backend
 
