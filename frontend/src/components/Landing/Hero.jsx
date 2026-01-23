@@ -1,32 +1,60 @@
+import React from 'react';
+
 export default function Hero({ onGetStarted }) {
+  const scrollToFeatures = () => {
+    document.getElementById('features-section')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   return (
-    <section className="relative min-h-[80vh] w-full flex items-center justify-center bg-transparent overflow-hidden cursor-default">
-      <div className="relative z-30 text-center px-6">
-        <div className="backdrop-blur-[1px] py-8 rounded-full">
-          <h1 
-            className="text-[100px] md:text-[200px] font-black tracking-tighter transition-all duration-500 cursor-none select-none leading-none
-                       text-white drop-shadow-[0_0_60px_rgba(37,99,235,0.6)]
-                       hover:text-transparent hover:drop-shadow-[0_0_30px_rgba(37,99,235,0.8)]"
-            style={{ WebkitTextStroke: '0px transparent' }}
-            onMouseEnter={(e) => e.target.style.WebkitTextStroke = '2px #2563eb'}
-            onMouseLeave={(e) => e.target.style.WebkitTextStroke = '0px transparent'}
-          >
-            AEGIS
-          </h1>
+    <section className="min-h-[90vh] flex flex-col justify-center items-center text-center px-8 pt-20 font-['Outfit']">
+      <div className="max-w-7xl">
+        {/* - cursor-none: Removes the cursor over the header.
+          - group: Allows the hover state to trigger the bordered text effect.
+        */}
+        <h1 className="group flex flex-col items-center justify-center cursor-none select-none mb-12">
+          
+          {/* Top Line: "SILENT SECURITY." */}
+          <span className="text-6xl md:text-[100px] font-black leading-none uppercase italic text-white transition-all duration-300 
+                           group-hover:text-transparent group-hover:[-webkit-text-stroke:2px_white]">
+            Silent Security.
+          </span>
+          
+          {/* Bottom Line: "UNFAILING PROTECTION." */}
+          <span className="text-5xl md:text-[80px] font-black leading-none uppercase italic text-white/30 transition-all duration-300 
+                           group-hover:text-transparent group-hover:[-webkit-text-stroke:1px_rgba(255,255,255,0.5)]">
+            Unfailing Protection.
+          </span>
+        </h1>
+        
+        <p className="text-[#A0A0A0] text-sm md:text-base font-black tracking-[0.6em] uppercase mb-16">
+          Hyper Protected Storage // RSA-4096 Architecture
+        </p>
 
-          <p className="text-blue-400 text-sm md:text-base font-black tracking-[0.7em] uppercase mt-4 mb-10 drop-shadow-md">
-            Hyper Protected Storage
-          </p>
-
+        {/* Dual Button Layout matching the image */}
+        <div className="flex flex-col sm:flex-row gap-6 justify-center items-center">
           <button 
             onClick={onGetStarted}
-            className="group relative px-16 py-5 bg-blue-600 text-white rounded-2xl font-black text-xl overflow-hidden transition-all hover:bg-blue-500 hover:scale-105 active:scale-95 shadow-[0_0_40px_rgba(37,99,235,0.5)] cursor-pointer"
+            className="w-full sm:w-auto bg-[#b5172c] hover:bg-[#8B1222] text-white text-xs font-black uppercase tracking-[0.4em] py-6 px-16 transition-all border-b-4 border-[#710f1c] active:translate-y-1 cursor-pointer"
           >
-            <span className="relative z-10 uppercase tracking-widest">Enter Vault</span>
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-1000" />
+            Initiate Protocol
+          </button>
+          
+          <button 
+            onClick={scrollToFeatures}
+            className="w-full sm:w-auto border border-[#757780]/50 hover:border-white text-white text-xs font-black uppercase tracking-[0.4em] py-6 px-16 transition-all cursor-pointer"
+          >
+            View Specs
           </button>
         </div>
       </div>
+      
+      {/* Scroll Trigger matching the expand_more icon */}
+      <button 
+        onClick={scrollToFeatures}
+        className="mt-20 opacity-25 hover:opacity-80 transition-opacity animate-bounce cursor-pointer"
+      >
+        <span className="material-symbols-outlined text-4xl text-white border-3 border-white rounded-full w-13 h-16 flex items-center justify-center">↓</span>
+      </button>
     </section>
   );
 }

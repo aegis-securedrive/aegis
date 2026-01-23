@@ -1,24 +1,53 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from './components/context/AuthContext';
+import { AuthProvider, useAuth } from './components/context/AuthContext';
 import { RootHandler } from './components/Shared/RootHandler';
 import LandingLayout from './components/Landing/LandingLayout';
 import Register from './components/Pages/Register';
 import Login from './components/Pages/Login';
+
+/**
+ * GuestRoute: Prevents authenticated users from accessing Login/Register.
+ * they cannot go back until they terminate their session
+ */
+const GuestRoute = ({ children }) => {
+  const { isAuthenticated, loading } = useAuth();
+  
+  if (loading) return null; 
+
+  return isAuthenticated ? <Navigate to="/" replace /> : children;
+};
 
 const App = () => {
   return (
     <AuthProvider>
       <Router>
         <Routes>
-          {/* This single route now handles both Home and Dashboard */}
+          
           <Route path="/" element={<RootHandler />} />
           
-          {/* Auth pages remain on their own paths */}
-          <Route path="/register" element={<LandingLayout><Register /></LandingLayout>} />
-          <Route path="/login" element={<LandingLayout><Login /></LandingLayout>} />
+          <Route 
+            path="/register" 
+            element={
+              <GuestRoute>
+                <LandingLayout>
+                  <Register />
+                </LandingLayout>
+              </GuestRoute>
+            } 
+          />
           
-          {/* Redirect any old /dashboard links or typos back to root */}
+          <Route 
+            path="/login" 
+            element={
+              <GuestRoute>
+                <LandingLayout>
+                  <Login />
+                </LandingLayout>
+              </GuestRoute>
+            } 
+          />
+          
           <Route path="/dashboard" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
