@@ -37,7 +37,7 @@ export default function LandingLayout({ children }) {
       <div 
         className="fixed inset-0 z-10 pointer-events-none transition-opacity duration-300"
         style={{
-          background: `radial-gradient(300px circle at ${mousePos.x}px ${mousePos.y}px, rgba(231, 49, 74, 0.15), transparent 100%)`
+          background: `radial-gradient(300px circle at ${mousePos.x}px ${mousePos.y}px, rgba(231, 49, 74, 0.25), transparent 150%)`
         }}
       />
 

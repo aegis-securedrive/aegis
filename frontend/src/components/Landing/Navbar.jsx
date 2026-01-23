@@ -11,7 +11,7 @@ export default function Navbar() {
         </div>
         <div className="flex items-center gap-8">
           <button onClick={() => navigate('/login')} className="text-[11px] font-black text-[#A0A0A0] hover:text-white uppercase tracking-widest transition-colors">
-            Access Vault
+            Log in
           </button>
           <button onClick={() => navigate('/register')} className="bg-[#b5172c] text-white px-6 py-3 text-[11px] font-black uppercase tracking-widest hover:bg-[#8B1222] transition-all border border-[#710f1c]">
             Get Started
