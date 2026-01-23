@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Response
+from fastapi import APIRouter, Depends, HTTPException, status, Response, BackgroundTasks
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.schemas.auth_schemas import RegisterUser, LoginUser
@@ -6,12 +6,13 @@ from app.schemas.folder_schemas import FolderBase, UserFolderBase
 from app.utils.auth_utils import create_access_token, get_password_hash
 from app.services.auth_services import create_new_user, get_user_by_email, authenticate_user
 from app.services.folder_services import create_folder, create_user_folder
+from app.utils.email_utils import send_welcome_email
 
 router = APIRouter(prefix="/auth", tags=["Authentication Services"])
 
 # Register route
 @router.post("/register")
-def register(user_data: RegisterUser, db: Session = Depends(get_db)):
+def register(user_data: RegisterUser, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     if get_user_by_email(db, user_data.email):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email already exists.")
     
@@ -36,6 +37,8 @@ def register(user_data: RegisterUser, db: Session = Depends(get_db)):
     )
 
     db.commit()
+
+    background_tasks.add_task(send_welcome_email, user_data.email, user_data.username)
     return{
         "status": "success"
     }
