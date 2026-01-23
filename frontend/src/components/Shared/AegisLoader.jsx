@@ -2,44 +2,48 @@ import React from "react";
 import { motion } from "framer-motion";
 
 const AegisLoader = () => {
-  // We use a shared duration so the laser and the reveal are perfectly synced
   const transitionConfig = {
-    duration: 4,
+    duration: 2.5, // Faster cycle for a more responsive feel
     repeat: Infinity,
     ease: "easeInOut",
-    repeatDelay: 1
   };
 
   return (
     <div className="relative w-80 h-80 flex items-center justify-center">
-      
-      <img 
-        src="/aegis-border.png" 
-        alt="Scanning Base" 
-        className="absolute w-full h-full object-contain opacity-30 grayscale contrast-125"
-      />
-
-      <motion.div
-        className="absolute inset-0 z-10"
-        initial={{ clipPath: "inset(0% 0% 100% 0%)" }} 
-        animate={{ clipPath: "inset(0% 0% 0% 0%)" }}  
-        transition={transitionConfig}
-      >
-        <img 
-          src="/aegis-block.png" 
-          alt="Clean Aegis Logo" 
-          className="w-full h-full object-contain drop-shadow-[0_0_25px_rgba(181,23,44,0.5)]"
-        />
-      </motion.div>
-
-      <motion.div
-        className="absolute left-0 right-0 h-[2px] bg-red-500 z-20 shadow-[0_0_20px_#b5172c,0_0_40px_#ff0000]"
-        initial={{ top: "0%" }}
-        animate={{ top: "100%" }}
-        transition={transitionConfig}
-      />
-
+      {/* Background Pulse: Constant ambient glow */}
       <div className="absolute w-72 h-72 bg-red-900/10 rounded-full blur-[110px] -z-10 animate-pulse" />
+
+      {/* Layer 1: The Border Logo (Base) */}
+      {/* This stays mostly visible but dims slightly when the block fills it */}
+      <motion.img
+        src="/aegis-border.png"
+        alt="Aegis Border"
+        className="absolute w-full h-full object-contain contrast-125"
+        animate={{ 
+          opacity: [0.4, 0.2, 0.4],
+          scale: [1, 0.98, 1] 
+        }}
+        transition={transitionConfig}
+      />
+
+      {/* Layer 2: The Block Logo (The "Fill") */}
+      {/* This fades in and out to create the "toggling" or "filling" effect */}
+      <motion.img
+        src="/aegis-block.png"
+        alt="Aegis Block"
+        className="absolute w-full h-full object-contain"
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ 
+          opacity: [0, 1, 0],
+          scale: [0.95, 1, 0.95],
+          filter: [
+            "drop-shadow(0 0 10px rgba(181,23,44,0.3))",
+            "drop-shadow(0 0 40px rgba(181,23,44,0.7))",
+            "drop-shadow(0 0 10px rgba(181,23,44,0.3))"
+          ]
+        }}
+        transition={transitionConfig}
+      />
     </div>
   );
 };

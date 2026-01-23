@@ -56,16 +56,16 @@ const Dashboard = () => {
             <div className="text-center space-y-6">
               <div className="space-y-3">
                 <p className="text-[#b5172c] font-black text-sm tracking-[0.5em] uppercase animate-pulse">
-                  Terminating Session
+                  Logging Out
                 </p>
                 <p className="text-white font-mono text-base font-bold tracking-[0.3em] uppercase">
-                  RSA_4096_SESSION_CLOSE...
+                  Please Wait...
                 </p>
               </div>
               
               <div className="space-y-2 pt-4 border-t border-[#b5172c]/20">
                 <p className="text-[#cccccc] text-xs font-bold tracking-widest">
-                  SECURING VAULT DATA...
+                  CLOSING SESSION...
                 </p>
                 
                 <p className="text-[#505050] text-[11px] font-bold tracking-widest mt-6 pt-4 border-t border-[#333333]">

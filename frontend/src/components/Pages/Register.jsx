@@ -84,16 +84,16 @@ const Register = () => {
               <div className="text-center space-y-6">
                 <div className="space-y-3">
                   <p className="text-[#b5172c] font-black text-sm tracking-[0.5em] uppercase animate-pulse">
-                    Encrypting Identity
+                    Registration in Progress
                   </p>
                   <p className="text-white font-mono text-base font-bold tracking-[0.3em] uppercase">
-                    RSA_4096_VAULT_INITIALIZING...
+                    Please Wait...
                   </p>
                 </div>
                 
                 <div className="space-y-2 pt-4 border-t border-[#b5172c]/20">
                   <p className="text-[#cccccc] text-xs font-bold tracking-widest">
-                    ENCRYPTING VAULT KEYS...
+                    Creating Indentity...
                   </p>
                   <p className="text-[#505050] text-[11px] font-bold tracking-widest mt-6 pt-4 border-t border-[#333333]">
                     DO NOT CLOSE OR REFRESH THIS WINDOW
@@ -110,12 +110,12 @@ const Register = () => {
           <div className="p-10">
             <div className="flex items-center gap-3 mb-8 border-b border-[#333333] pb-6">
               <img src="/aegis-block.png" alt="AEGIS Logo" className="w-12 h-12 object-contain" />
-              <span className="text-[15px] font-black tracking-[0.2em] text-white uppercase">AEGIS // INIT</span>
+              <span className="text-[15px] font-black tracking-[0.2em] text-white uppercase">AEGIS</span>
             </div>
 
-            <h2 className="text-4xl font-black text-white mb-2 uppercase tracking-[0.15em]">Initialize</h2>
+            <h2 className="text-4xl font-black text-white mb-2 uppercase tracking-[0.15em]">Register</h2>
             <p className="text-[#A0A0A0] mb-10 text-[10px] font-black uppercase tracking-[0.2em]">
-              Create your sovereign vault identity.
+              Create your account.
             </p>
 
             <form onSubmit={handleRegister} className="space-y-6">
@@ -129,7 +129,7 @@ const Register = () => {
                 <label className="text-[11px] font-black text-[#e0e0e0] uppercase tracking-[0.2em] ml-1">Email Address</label>
                 <input 
                   type="email" required placeholder="operator@aegis.sys"
-                  className="w-full bg-[#1A1A1A] hover:border-[#b5172c] border border-[#333333] rounded-none px-4 py-4 text-[#FFFFFF] placeholder:text-[#505050] focus:border-[#b5172c] outline-none text-sm font-black tracking-[0.1em] transition-all"
+                  className="w-full bg-[#1A1A1A] hover:border-[#b5172c] border border-[#333333] rounded-none px-4 py-4 text-[#FFFFFF] placeholder:text-[#505050] focus:border-[#b5172c] outline-none text-sm tracking-[0.1em] transition-all"
                   onChange={(e) => setFormData({...formData, email: e.target.value})}
                 />
               </div>
@@ -137,36 +137,34 @@ const Register = () => {
               <div className="space-y-2">
                 <label className="text-[11px] font-black text-[#e0e0e0] uppercase tracking-[0.2em] ml-1">UserName</label>
                 <input 
-                  type="text" required placeholder="root_adm"
-                  className="w-full bg-[#1A1A1A] hover:border-[#b5172c] border border-[#333333] rounded-none px-4 py-4 text-[#FFFFFF] placeholder:text-[#505050] focus:border-[#b5172c] outline-none text-sm font-black tracking-[0.1em] transition-all"
+                  type="text" required placeholder="username"
+                  className="w-full bg-[#1A1A1A] hover:border-[#b5172c] border border-[#333333] rounded-none px-4 py-4 text-[#FFFFFF] placeholder:text-[#505050] focus:border-[#b5172c] outline-none text-sm tracking-[0.1em] transition-all"
                   onChange={(e) => setFormData({...formData, username: e.target.value})}
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <label className="text-[11px] font-black text-[#e0e0e0] uppercase tracking-[0.2em] ml-1">Password</label>
                   <input 
                     type="password" required
-                    className="w-full bg-[#1A1A1A] hover:border-[#b5172c] border border-[#333333] rounded-none px-4 py-4 text-[#FFFFFF] focus:border-[#b5172c] outline-none text-xs font-black tracking-widest transition-all"
+                    className="w-full bg-[#1A1A1A] hover:border-[#b5172c] border border-[#333333] rounded-none px-4 py-4 text-[#FFFFFF] focus:border-[#b5172c] outline-none text-xs tracking-widest transition-all"
                     onChange={(e) => setFormData({...formData, password: e.target.value})}
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[11px] font-black text-[#e0e0e0] uppercase tracking-[0.2em] ml-1">Confirm</label>
+                  <label className="text-[11px] font-black text-[#e0e0e0] uppercase tracking-[0.2em] ml-1">Confirm Password</label>
                   <input 
                     type="password" required
-                    className="w-full bg-[#1A1A1A] hover:border-[#b5172c] border border-[#333333] rounded-none px-4 py-4 text-[#FFFFFF] focus:border-[#b5172c] outline-none text-xs font-black tracking-widest transition-all"
+                    className="w-full bg-[#1A1A1A] hover:border-[#b5172c] border border-[#333333] rounded-none px-4 py-4 text-[#FFFFFF] focus:border-[#b5172c] outline-none text-xs tracking-widest transition-all"
                     onChange={(e) => setFormData({...formData, confirmPassword: e.target.value})}
                   />
                 </div>
-              </div>
 
               <button 
                 type="submit" 
                 className="w-full py-5 mt-6 bg-[#b5172c] hover:bg-[#8B1222] text-white rounded-none font-black text-sm transition-all uppercase tracking-[0.3em] border-b-4 border-[#710f1c] active:translate-y-1 cursor-pointer"
               >
-                <span className="relative z-10">Initialize Vault</span>
+                <span className="relative z-10">Sign Up</span>
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
               </button>
             </form>
@@ -175,7 +173,7 @@ const Register = () => {
               onClick={() => navigate('/login')} 
               className="w-full mt-10 text-[#505258] font-black hover:text-[#FFFFFF] hover:underline decoration-[#b5172c] underline-offset-10 transition-colors text-[10px] uppercase tracking-widest cursor-pointer border-t border-[#333333] pt-6"
             >
-              Existing Operator? <span className="text-[#b5172c] ">Sign In</span>
+              Existing User? <span className="text-[#b5172c] ">Sign In</span>
             </button>
           </div>
         </div>

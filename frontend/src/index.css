@@ -6,9 +6,18 @@
 }
 
 html, body, #root {
-  background-color: #020617; /* slate-950 */
+  background-color: #1e1e1e;
   color: #f8fafc; /* slate-50 */
   min-height: 100%;
   margin: 0;
+}
+
+@theme {
+  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --font-hero: "Archivo Black", sans-serif;
+  --font-tech: "JetBrains Mono", monospace;
+  
+  --color-aegis-maroon: #710F1C;
+  --color-aegis-carmine: #B5172C;
 }
 

@@ -11,14 +11,17 @@ const Landing = () => {
     <LandingLayout>
       <Navbar />
       <main>
-        <Hero onGetStarted={() => navigate('/register')} />
+        <Hero 
+          onGetStarted={() => navigate('/register')} 
+          onLogin={() => navigate("/login")}  
+        />
         <Features id="features-section" />
       </main>
 
-      <footer className="border-t border-[#757780]/30 py-16 bg-[#1A1A1A]">
+      <footer className="border-t border-[#757780]/30 py-16 bg-[#1e1e1e]">
         <div className="max-w-7xl mx-auto px-8 flex flex-col md:flex-row justify-between items-center gap-8">
           <div className="text-[10px] font-black uppercase tracking-[0.3em] text-[#757780]">
-            © {new Date().getFullYear()} AEGIS Systems // Encrypted Identity Storage
+            © {new Date().getFullYear()} AEGIS
           </div>
           <div className="flex gap-10">
             <button className="text-[10px] font-black uppercase tracking-[0.2em] text-[#757780] hover:text-white transition-colors">Documentation</button>

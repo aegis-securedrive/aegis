@@ -219,13 +219,3 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
-
-/* Technical Readout Style */
-.tech-readout {
-  color: #444;
-  font-family: monospace;
-  font-size: 10px;
-  letter-spacing: 0.3em;
-  margin-top: 2rem;
-  text-transform: uppercase;
-}
