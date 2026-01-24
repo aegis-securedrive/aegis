@@ -6,6 +6,7 @@ from app.services import file_services
 from app.utils import s3_utils
 from app.utils.auth_utils import get_current_user
 from math import ceil
+import uuid
 
 router = APIRouter(prefix="/files", tags=["File services"])
 
@@ -42,3 +43,11 @@ async def download_file(file_id: str, db: Session = Depends(get_db)):
     url = s3_utils.get_download_url(file.s3_key, folder_file.file_name)
     
     return {"download_url": url}
+
+
+@router.patch("/folder_files/{folder__file_id}/rename",  response_model=file_schemas.FileRenameRes)
+async def rename_file_in_folder(folder_file_id: uuid.UUID, rename_data: file_schemas.FileRename , db: Session = Depends(get_db), current_user : str=Depends(get_current_user)):
+    user_uuid=uuid.UUID(current_user)
+
+    result= file_services.rename_file(db=db , user_id=user_uuid , folder_file_id=folder_file_id ,new_name=rename_data.new_name)
+    return result

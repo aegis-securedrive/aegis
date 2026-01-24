@@ -1,6 +1,7 @@
 from pydantic import BaseModel
 from uuid import UUID
 from typing import List
+from datetime import datetime
 
 # Request Upload
 class RequestUpload(BaseModel):
@@ -34,3 +35,13 @@ class CompleteUpload(BaseModel):
     s3_key: str
     parts: List[PartEtag]
     file_id: UUID
+
+#File Rename
+class FileRename(BaseModel):
+    new_name:str
+
+class FileRenameRes(BaseModel):
+    folder_file_id:UUID
+    new_name:str
+    old_name:str
+    updated_at:datetime
