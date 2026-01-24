@@ -4,7 +4,7 @@ export default function Hero({ onGetStarted, onLogin}) {
   };
 
   return (
-    <section className="min-h-[90vh] flex flex-col justify-center items-center text-center px-8 pt-20 font-hero">
+    <section className="min-h-[90vh] flex flex-col justify-center items-center text-center px-8 pt-40 font-hero">
       <div className="max-w-7xl">
         {/* - cursor-none: Removes the cursor over the header.
           - group: Allows the hover state to trigger the bordered text effect.
@@ -43,12 +43,20 @@ export default function Hero({ onGetStarted, onLogin}) {
       </div>
       
       {/* Scroll Trigger matching the expand_more icon */}
-      <button 
-        onClick={scrollToFeatures}
-        className="mt-25 opacity-25 hover:opacity-80 transition-opacity cursor-pointer"
-      >
-        <span className="material-symbols-outlined text-4xl text-white border-3 border-white rounded-full w-13 h-16 flex items-center justify-center">↓</span>
-      </button>
+<button 
+  onClick={scrollToFeatures}
+  className="mt-50 relative z-10 opacity-70 hover:opacity-100 transition-all cursor-pointer animate-aegis-bob group"
+>
+  {/* The Container Circle */}
+  <div className="flex flex-col items-center justify-center w-14 h-20 border-4 border-white/20 rounded-full hover:border-[#b5172c]/50 transition-colors duration-500">
+    
+    {/* The Triple Chevrons */}
+    <div className="aegis-chevron mb-[-4px]"></div>
+    <div className="aegis-chevron mb-[-4px] opacity-50"></div>
+    <div className="aegis-chevron opacity-20"></div>
+    
+  </div>
+</button>
     </section>
   );
 }

@@ -13,7 +13,7 @@ async def send_welcome_email(email_to: str, username: str):
         recipients=[email_to],
         template_body={"username": username},
         subtype=MessageType.html,
-        attachments=[
+        attachments=[   
             {
                 "file": str(logo_path),
                 "headers": {

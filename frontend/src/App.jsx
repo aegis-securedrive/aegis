@@ -30,9 +30,7 @@ const App = () => {
             path="/register" 
             element={
               <GuestRoute>
-                <LandingLayout>
                   <Register />
-                </LandingLayout>
               </GuestRoute>
             } 
           />
@@ -41,9 +39,7 @@ const App = () => {
             path="/login" 
             element={
               <GuestRoute>
-                <LandingLayout>
                   <Login />
-                </LandingLayout>
               </GuestRoute>
             } 
           />
