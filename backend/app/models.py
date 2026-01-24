@@ -31,8 +31,10 @@ class File(Base):
     content_hash: Mapped[str] = mapped_column(String, unique=True, nullable=False, default="placeholder")
     s3_key: Mapped[str] = mapped_column(String, unique=True, nullable=False, default="placeholder")
     file_size: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    file_type: Mapped[str] = mapped_column(String, nullable=False)
     ref_count: Mapped[int] = mapped_column(Integer, default=1)
     public: Mapped[bool] = mapped_column(Boolean, default=False)
+    public_encrypted_key_hash: Mapped[str] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

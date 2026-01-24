@@ -19,5 +19,44 @@ html, body, #root {
   
   --color-aegis-maroon: #710F1C;
   --color-aegis-carmine: #B5172C;
+
+  
+}
+
+/* 1. Ensure the chevron has a physical size and visible borders */
+.aegis-chevron {
+  width: 15px;  /* Increased slightly for better visibility */
+  height: 15px;
+  border-right: 4px solid white; /* Thicker borders */
+  border-bottom: 4px solid white;
+  transform: rotate(45deg);
+  transition: all 0.3s ease;
+  display: block; /* Ensures it respects margins */
+}
+
+/* 2. Interaction: Aegis Red glow on hover */
+.group:hover .aegis-chevron {
+  border-color: #b5172c;
+  filter: drop-shadow(0 0 8px rgba(181, 23, 44, 0.8));
+}
+
+/* 3. Single, smooth bobbing animation */
+@keyframes aegis-bob {
+  0%, 100% {
+    transform: translateY(-15px);
+    animation-timing-function: cubic-bezier(0, 0, 1, 1);
+  }
+  50% {
+    transform: translateY(15px);
+    animation-timing-function: cubic-bezier(0, 0, 1, 1);
+  }
+}
+
+.animate-aegis-bob {
+  animation: aegis-bob 3s infinite;
+  /* Added to ensure the container doesn't collapse */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
