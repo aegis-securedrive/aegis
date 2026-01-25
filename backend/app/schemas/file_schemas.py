@@ -45,3 +45,25 @@ class FileRenameRes(BaseModel):
     new_name:str
     old_name:str
     updated_at:datetime
+
+#File Deletion
+class FileDelete(BaseModel):
+    confirm :bool=True
+
+class FileDeleteRes(BaseModel):
+    folder_file_id: UUID
+    file_id: UUID
+    remaining_ref : int
+    message:str
+
+#File Move
+class FileMove(BaseModel):
+    target_folder_id:UUID
+
+class FileMoveRes(BaseModel):
+    folder_file_id: UUID
+    file_id:UUID
+    src_folder_id:UUID
+    dest_folder_id:UUID
+    file_name: str
+    moved_at: datetime

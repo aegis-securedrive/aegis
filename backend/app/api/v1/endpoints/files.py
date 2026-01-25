@@ -1,4 +1,4 @@
-from fastapi import Depends, APIRouter, HTTPException
+from fastapi import Depends, APIRouter, HTTPException, status
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.schemas import file_schemas
@@ -51,3 +51,27 @@ async def rename_file_in_folder(folder_file_id: uuid.UUID, rename_data: file_sch
 
     result= file_services.rename_file(db=db , user_id=user_uuid , folder_file_id=folder_file_id ,new_name=rename_data.new_name)
     return result
+
+
+@router.delete("/folder_files/{folder_file_id}/delete", response_model=file_schemas.FileDeleteRes)
+async def delete_file(folder_file_id: uuid.UUID, delete_data: file_schemas.FileDelete =None ,db: Session =Depends(get_db), current_user:str =Depends(get_current_user)):
+    user_id=uuid.UUID(current_user)
+
+    if delete_data is None:
+        delete_data= file_schemas.FileDelete()
+    
+    if not delete_data.confirm:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Deletion not confirmed")
+    
+    result = file_services.delete_file(folder_file_id= folder_file_id,db = db, user_id=user_id)
+    return result
+
+
+@router.patch("/folder_files/{folder_file_id}/move", response_model=file_schemas.FileMoveRes)
+async def delete_file(folder_file_id: uuid.UUID, move_data: file_schemas.FileMove,db:Session=Depends(get_db), current_user:str= Depends(get_current_user)):
+    user_id=uuid.UUID(current_user)
+
+    result=file_services.move_file(folder_file_id=folder_file_id, dest_folder_id=move_data.dest_folder_id, db=db, user_id=user_id)
+    return result
+
+
