@@ -1,8 +1,19 @@
 import { createContext, useState, useContext, useEffect } from 'react';
 import { getFromDB, clearDB, saveToDB } from '../../utils/indexdb';
 import { API_BASE_URL } from '../../utils/api';
+import forge from 'node-forge';
 
 const AuthContext = createContext();
+
+function masterKeyToBase64(masterKey) {
+  if (typeof masterKey === 'string') return forge.util.encode64(masterKey);
+  const u8 = new Uint8Array(masterKey);
+  return forge.util.encode64(String.fromCharCode(...u8));
+}
+
+function base64ToMasterKey(b64) {
+  return forge.util.decode64(b64);
+}
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -16,8 +27,13 @@ export const AuthProvider = ({ children }) => {
     const initAuth = async () => {
       try {
         const userData = await getFromDB('user_data');
-        
-        if (userData) {
+        const storedMasterKey = await getFromDB('master_key');
+
+        if (userData && storedMasterKey) {
+          setUser(userData);
+          setMasterKey(base64ToMasterKey(storedMasterKey));
+          setIsAuthenticated(true);
+        } else if (userData) {
           setUser(userData);
           setIsAuthenticated(true);
         }
@@ -33,21 +49,22 @@ export const AuthProvider = ({ children }) => {
   const login = async (userData, keys, derivedMasterKey) => {
     const startTime = Date.now();
 
-      await saveToDB('user_data', userData);
-      await saveToDB('rsa_public_key', keys.rsa_public_key);
-      await saveToDB('rsa_encrypted_private_key', keys.rsa_encrypted_private_key);
+    await saveToDB('user_data', userData);
+    await saveToDB('rsa_public_key', keys.rsa_public_key);
+    await saveToDB('rsa_encrypted_private_key', keys.rsa_encrypted_private_key);
+    await saveToDB('master_key', masterKeyToBase64(derivedMasterKey));
 
-      setMasterKey(derivedMasterKey);
-      setUser(userData);
-      setIsAuthenticated(true);
+    setMasterKey(derivedMasterKey);
+    setUser(userData);
+    setIsAuthenticated(true);
 
-      const minAnimationTime = 4000;
-      const elapsedTime = Date.now() - startTime;
-      const remainingTime = Math.max(0, minAnimationTime - elapsedTime);
+    const minAnimationTime = 4000;
+    const elapsedTime = Date.now() - startTime;
+    const remainingTime = Math.max(0, minAnimationTime - elapsedTime);
 
-      setTimeout(() => {
-        setProcessing(false);
-      }, remainingTime);
+    setTimeout(() => {
+      setProcessing(false);
+    }, remainingTime);
   };
 
   const logout = async () => {

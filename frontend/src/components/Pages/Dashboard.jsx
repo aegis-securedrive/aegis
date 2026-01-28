@@ -1,23 +1,99 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import AegisLoader from '../Shared/AegisLoader';
+import { getFoldersMe, getFolderFiles } from '../../utils/api';
+import { uploadFile, downloadFile } from '../../utils/fileTransfer';
 
 const Dashboard = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, masterKey } = useAuth();
   const navigate = useNavigate();
   const [stage, setStage] = useState('idle');
+  const [folders, setFolders] = useState([]);
+  const [files, setFiles] = useState([]);
+  const [rootFolder, setRootFolder] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [downloadingId, setDownloadingId] = useState(null);
+  const [transferError, setTransferError] = useState('');
+  const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const list = await getFoldersMe();
+        if (cancelled) return;
+        setFolders(list);
+        const root = list.find((f) => f.parent_id == null);
+        if (root) {
+          setRootFolder(root);
+          const fileList = await getFolderFiles(root.folder_id);
+          if (!cancelled) setFiles(fileList);
+        }
+      } catch (e) {
+        if (!cancelled) setTransferError(e?.message || 'Failed to load folders');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const refreshFiles = async () => {
+    if (!rootFolder) return;
+    try {
+      const list = await getFolderFiles(rootFolder.folder_id);
+      setFiles(list);
+    } catch (e) {
+      setTransferError(e?.message || 'Failed to refresh files');
+    }
+  };
+
+  const handleUploadClick = () => {
+    if (!masterKey || !rootFolder || uploading) return;
+    setTransferError('');
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !masterKey || !rootFolder) return;
+    e.target.value = '';
+    setUploading(true);
+    setTransferError('');
+    try {
+      await uploadFile(file, {
+        folderId: rootFolder.folder_id,
+        encryptedFolderKey: rootFolder.encrypted_folder_key,
+      }, masterKey);
+      await refreshFiles();
+    } catch (err) {
+      setTransferError(err?.message || 'Upload failed');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDownload = async (folderFileId) => {
+    if (!masterKey || downloadingId) return;
+    setDownloadingId(folderFileId);
+    setTransferError('');
+    try {
+      console.log("Dowload started....")
+      await downloadFile(folderFileId, masterKey);
+    } catch (err) {
+      console.error("Download error: ", err);
+      setTransferError(err?.message || 'Download failed');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   const handleLogout = async () => {
-    // Keeping your logic exactly the same
     if (stage === 'processing') return;
     
     const startTime = Date.now();
     
     setStage('processing');
-    
     try {
-      // Wait for at least 4 seconds total
       setTimeout(async () => {
         try {
           await logout();
@@ -28,7 +104,6 @@ const Dashboard = () => {
           setStage('idle');
         }
       }, 3900);
-      
     } catch (error) {
       console.error("Logout error:", error);
       setStage('idle');
@@ -82,17 +157,37 @@ const Dashboard = () => {
           <header className="h-20 border-b border-[#757780]/30 flex items-center justify-between px-10 shrink-0">
             <h2 className="text-2xl font-black text-white uppercase tracking-[0.15em]">Root Vault</h2>
             <div className="flex items-center gap-6">
-               <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
-                  <span className="text-[10px] font-black text-[#A0A0A0] uppercase tracking-widest">RSA-4096 Secure</span>
-               </div>
-              <button className="px-8 py-3 bg-[#b5172c] hover:bg-[#8B1222] text-white border-b-4 border-[#710f1c] text-[11px] font-black uppercase tracking-[0.2em] transition-all active:translate-y-1">
-                Upload Resource
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                <span className="text-[10px] font-black text-[#A0A0A0] uppercase tracking-widest">RSA-4096 Secure</span>
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="hidden"
+                onChange={handleFileChange}
+              />
+              <button
+                onClick={handleUploadClick}
+                disabled={!masterKey || !rootFolder || uploading}
+                className="px-8 py-3 bg-[#b5172c] hover:bg-[#8B1222] disabled:opacity-50 disabled:cursor-not-allowed text-white border-b-4 border-[#710f1c] text-[11px] font-black uppercase tracking-[0.2em] transition-all active:translate-y-1"
+              >
+                {uploading ? 'UPLOADING…' : 'Upload Resource'}
               </button>
             </div>
           </header>
 
           <section className="p-10 flex-1 overflow-y-auto">
+            {transferError && (
+              <div className="mb-6 p-4 bg-[#b5172c]/10 border border-[#b5172c]/30 text-[#b5172c] text-[10px] font-black uppercase tracking-widest">
+                {transferError}
+              </div>
+            )}
+            {!masterKey && (
+              <div className="mb-6 p-4 bg-amber-500/10 border border-amber-500/30 text-amber-500 text-[10px] font-black uppercase tracking-widest">
+                Re-login required for upload/download. Master key not in session.
+              </div>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               <div className="col-span-full p-6 bg-[#b5172c]/5 border border-[#b5172c]/30 relative overflow-hidden group max-w-2xl">
                 <h3 className="text-xl font-black text-white mb-1 uppercase tracking-tighter">Identity Active</h3>
@@ -101,13 +196,35 @@ const Dashboard = () => {
                 </p>
               </div>
 
-              <div className="p-6 bg-[#2B2B2B]/40 border border-[#333333] hover:border-[#b5172c] transition-all cursor-pointer group max-w-xs">
-                 <div className="w-10 h-10 border border-[#333333] text-[#757780] group-hover:text-[#b5172c] group-hover:border-[#b5172c] flex items-center justify-center mb-4 transition-colors">
+              {rootFolder && (
+                <div className="p-6 bg-[#2B2B2B]/40 border border-[#333333] hover:border-[#b5172c] transition-all cursor-pointer group max-w-xs">
+                  <div className="w-10 h-10 border border-[#333333] text-[#757780] group-hover:text-[#b5172c] group-hover:border-[#b5172c] flex items-center justify-center mb-4 transition-colors">
                     <span className="material-symbols-outlined text-3xl font-black">folder</span>
-                 </div>
-                 <h4 className="text-sm font-black text-white uppercase tracking-[0.1em] mb-1">Vault_Archives</h4>
-                 <p className="text-[#757780] text-[9px] font-black uppercase tracking-widest opacity-80">Encrypted // 0 Resources</p>
-              </div>
+                  </div>
+                  <h4 className="text-sm font-black text-white uppercase tracking-[0.1em] mb-1">{rootFolder.name || 'Root'}</h4>
+                  <p className="text-[#757780] text-[9px] font-black uppercase tracking-widest opacity-80">Encrypted // {files.length} Resources</p>
+                </div>
+              )}
+
+              {files.map((f) => (
+                <div
+                  key={f.folder_file_id || f.id}
+                  className="p-6 bg-[#2B2B2B]/40 border border-[#333333] hover:border-[#b5172c] transition-all group max-w-xs flex flex-col"
+                >
+                  <div className="w-10 h-10 border border-[#333333] text-[#757780] group-hover:text-[#b5172c] group-hover:border-[#b5172c] flex items-center justify-center mb-4 transition-colors">
+                    <span className="material-symbols-outlined text-3xl font-black">description</span>
+                  </div>
+                  <h4 className="text-sm font-black text-white uppercase tracking-[0.1em] mb-1 truncate">{f.file_name}</h4>
+                  <p className="text-[#757780] text-[9px] font-black uppercase tracking-widest opacity-80 mb-4">Encrypted file</p>
+                  <button
+                    onClick={() => handleDownload(f.folder_file_id || f.id)}
+                    disabled={!masterKey || downloadingId !== null}
+                    className="mt-auto py-2 px-4 bg-[#b5172c]/10 hover:bg-[#b5172c] text-[#b5172c] hover:text-white border border-[#b5172c]/40 text-[9px] font-black uppercase tracking-widest transition-all disabled:opacity-50"
+                  >
+                    {downloadingId === (f.folder_file_id || f.id) ? 'DECRYPTING…' : 'Download'}
+                  </button>
+                </div>
+              ))}
             </div>
           </section>
         </main>

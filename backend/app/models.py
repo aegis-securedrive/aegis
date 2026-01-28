@@ -1,7 +1,7 @@
 from sqlalchemy.orm import mapped_column, Mapped, relationship
 from datetime import datetime
 from typing import List, Optional
-from sqlalchemy import String, Boolean, DateTime, Integer, BigInteger, ForeignKey, func
+from sqlalchemy import String, Boolean, DateTime, Integer, BigInteger, ForeignKey, func, text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy_utils import Ltree, LtreeType
 from app.core.database import Base
@@ -31,11 +31,9 @@ class File(Base):
     content_hash: Mapped[str] = mapped_column(String, unique=True, nullable=False, default="placeholder")
     s3_key: Mapped[str] = mapped_column(String, unique=True, nullable=False, default="placeholder")
     file_size: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    file_type: Mapped[str] = mapped_column(String, nullable=False)
     ref_count: Mapped[int] = mapped_column(Integer, default=1)
     public: Mapped[bool] = mapped_column(Boolean, default=False)
     public_encrypted_key_hash: Mapped[str] = mapped_column(String, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
 
@@ -46,6 +44,7 @@ class Folder(Base):
     name: Mapped[str] = mapped_column(String, nullable=False)
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
     public: Mapped[bool] = mapped_column(Boolean, default=False)
+    path: Mapped[Ltree] = mapped_column(LtreeType, index=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     files: Mapped[List["FolderFile"]] = relationship(back_populates="folder")
@@ -62,7 +61,6 @@ class UserFolder(Base):
 
     encrypted_folder_key: Mapped[str] = mapped_column(String, nullable=False, default="placeholder")
     parent_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("user_folders.id"), nullable=True)
-    path: Mapped[Ltree] = mapped_column(LtreeType, index=True, nullable=False)
 
     readonly: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
@@ -82,6 +80,7 @@ class FolderFile(Base):
     file_name: Mapped[str] = mapped_column(String, nullable=False)
     encrypted_file_key: Mapped[str] = mapped_column(String, nullable=False, default="placeholder")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    file_type: Mapped[str] = mapped_column(String, nullable=False, server_default=text("'application/octet-stream'"))
 
     folder: Mapped["Folder"] = relationship(back_populates="files")
 

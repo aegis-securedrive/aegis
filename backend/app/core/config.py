@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     MAIL_PORT: int
     MAIL_SERVER: str
 
+    FULL_UPLOAD_SIZE: int
+    PART_UPLOAD_SIZE: int
 
     model_config = SettingsConfigDict(
         env_file=".env", 

@@ -18,8 +18,7 @@ def create_new_user(db: Session, user_data: RegisterUser):
     )
 
     db.add(db_user)
-    db.commit()
-    db.refresh(db_user)
+    db.flush()
     return db_user
 
 # authenticate user on login

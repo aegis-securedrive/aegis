@@ -21,7 +21,7 @@ def register(user_data: RegisterUser, background_tasks: BackgroundTasks, db: Ses
 
     root_folder = create_folder(
         db,
-        folder_data=FolderBase(name="root", public=False),
+        folder_data=FolderBase(name="root", public=False, path="root"),
         creator_id=new_user.id
     )
 

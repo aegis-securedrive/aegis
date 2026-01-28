@@ -1,13 +1,62 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from uuid import UUID
+from typing import List
 from app.core.database import get_db
-from app.utils.auth_utils import get_current_user
-from app.services.folder_services import create_folder, create_user_folder
-from app.schemas.folder_schemas import FolderBase, UserFolderBase, UserFolderRead, FolderCreateRequest
-from app.models import UserFolder
+from app.core.dependencies import get_current_user
+from app.services.folder_services import create_folder, create_user_folder, verify_folder_access
+from app.schemas.folder_schemas import FolderBase, UserFolderBase, UserFolderRead, FolderCreateRequest, UserFolderListItem
+from app.models import UserFolder, Folder, FolderFile
 
 router = APIRouter(prefix="/folders", tags=['Folder Services'])
+
+
+@router.get("/me", response_model=List[UserFolderListItem])
+def list_my_folders(
+    db: Session = Depends(get_db),
+    current_user: UUID = Depends(get_current_user),
+):
+    rows = (
+        db.query(UserFolder, Folder.name)
+        .join(Folder, Folder.id == UserFolder.folder_id)
+        .filter(UserFolder.user_id == current_user)
+        .all()
+    )
+    return [
+        UserFolderListItem(
+            id=uf.id,
+            folder_id=uf.folder_id,
+            encrypted_folder_key=uf.encrypted_folder_key,
+            parent_id=uf.parent_id,
+            name=name,
+        )
+        for uf, name in rows
+    ]
+
+
+@router.get("/{folder_id}/files")
+def list_folder_files(
+    folder_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: UUID = Depends(get_current_user),
+):
+    """List files in a folder. Verifies folder access."""
+    verify_folder_access(db, current_user, folder_id)
+    files = (
+        db.query(FolderFile)
+        .filter(FolderFile.folder_id == folder_id)
+        .all()
+    )
+    return [
+        {
+            "id": str(f.id),
+            "folder_file_id": str(f.id),
+            "file_id": str(f.file_id),
+            "file_name": f.file_name,
+            "created_at": f.created_at.isoformat() if f.created_at else None,
+        }
+        for f in files
+    ]
 
 @router.post("/", response_model=UserFolderRead)
 def create_new_folder(

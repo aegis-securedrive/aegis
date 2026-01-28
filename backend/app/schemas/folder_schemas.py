@@ -9,6 +9,7 @@ LtreeStr = Annotated[str, BeforeValidator(lambda v: str(v) if v is not None else
 class FolderBase(BaseModel):
     name: str
     public: bool = False
+    path: LtreeStr
 
 # Read Folder
 class FolderRead(FolderBase):
@@ -22,14 +23,12 @@ class UserFolderBase(BaseModel):
     user_id: UUID
     encrypted_folder_key: str
     parent_id: Optional[UUID] = None
-    path: LtreeStr
     readonly: bool = False
 
 # User Folder Read
 class UserFolderRead(UserFolderBase):
     id: UUID
     created_at: datetime
-
     model_config = ConfigDict(from_attributes=True)
 
 # Folder creation request schema
@@ -37,3 +36,13 @@ class FolderCreateRequest(BaseModel):
     name: str
     encrypted_folder_key: str
     parent_user_folder_id: Optional[UUID] = None
+
+
+# User folder list item (for GET /folders/me)
+class UserFolderListItem(BaseModel):
+    id: UUID
+    folder_id: UUID
+    encrypted_folder_key: str
+    parent_id: Optional[UUID] = None
+    name: str
+    model_config = ConfigDict(from_attributes=True)
