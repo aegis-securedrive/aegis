@@ -1,5 +1,5 @@
 from pathlib import Path
-from fastapi_mail import FastMail, MessageSchema, MessageType
+from fastapi_mail import FastMail, MessageSchema, MessageType # type: ignore
 from app.core.dependencies import mail_config, BASE_DIR
 
 async def send_welcome_email(email_to: str, username: str):

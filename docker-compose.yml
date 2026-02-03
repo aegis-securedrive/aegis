@@ -33,6 +33,8 @@ services:
       MAIL_FROM_NAME: ${MAIL_FROM_NAME}
       MAIL_PORT: ${MAIL_PORT}
       MAIL_SERVER: ${MAIL_SERVER}
+      FULL_UPLOAD_SIZE: ${FULL_UPLOAD_SIZE}
+      PART_UPLOAD_SIZE: ${PART_UPLOAD_SIZE}
     depends_on:
       - db
     ports:

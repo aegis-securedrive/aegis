@@ -1,8 +1,6 @@
-import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './components/context/AuthContext';
 import { RootHandler } from './components/Shared/RootHandler';
-import LandingLayout from './components/Landing/LandingLayout';
 import Register from './components/Pages/Register';
 import Login from './components/Pages/Login';
 
@@ -44,8 +42,8 @@ const App = () => {
             } 
           />
           
-          <Route path="/dashboard" element={<Navigate to="/" replace />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="/dashboard/:vaultType" element={<RootHandler />} />
+          <Route path="/dashboard" element={<Navigate to="/dashboard/root" replace />} />
         </Routes>
       </Router>
     </AuthProvider>

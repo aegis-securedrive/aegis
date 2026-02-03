@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Response, Backgro
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.schemas.share_schemas import MakeFilePublic
-from app.utils.auth_utils import get_current_user
+from app.core.dependencies import get_current_user
 from app.services.share_services import set_file_public_status, check_file_ownership
 from uuid import UUID
 

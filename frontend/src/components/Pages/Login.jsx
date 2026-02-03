@@ -71,13 +71,13 @@ const Login = () => {
           
           {/* MAIN LOGIN CARD */}
           <div className={`w-full max-w-md bg-[#1e1e1e]/80 backdrop-blur-md border border-[#333333] p-10 relative rounded-none shadow-[0_20px_50px_rgba(0,0,0,0.9)] overflow-hidden z-10 transition-all duration-500 ${stage !== 'idle' ? 'opacity-0 scale-95 pointer-events-none' : 'opacity-100'}`}>
-            <div className="flex items-center gap-3 mb-8 border-b border-[#333333] pb-6">
+            <div className="flex items-center gap-3 mb-3 border-b border-[#333333] pb-3">
               <img src="/aegis-block.png" alt="AEGIS Logo" className="w-12 h-12 object-contain" />
               <span className="text-[15px] font-black tracking-[0.1em] text-white uppercase">AEGIS</span>
             </div>
 
             <h2 className="text-4xl font-black text-white mb-2 uppercase tracking-[0.1em]">Log In</h2>
-            <p className="text-[#A0A0A0] mb-10 text-[10px] font-black uppercase tracking-[0.2em]">Welcome back.</p>
+            <p className="text-[#A0A0A0] mb-5 text-[10px] font-black uppercase tracking-[0.2em]">Welcome back.</p>
             
             {error && (
               <div className="mb-6 p-4 bg-[#b5172c]/10 border border-[#b5172c]/30 text-[#b5172c] text-[10px] font-black uppercase tracking-widest">
@@ -85,8 +85,8 @@ const Login = () => {
               </div>
             )}
 
-            <form onSubmit={handleLogin} className="space-y-6">
-              <div className="space-y-2">
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div className="space-y-1">
                 <label className="text-[11px] font-black text-[#e0e0e0] uppercase tracking-[0.2em] ml-1">Email</label>
                 <input 
                   type="email" 
@@ -97,7 +97,7 @@ const Login = () => {
                 />
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1">
                 <label className="text-[11px] font-black text-[#e0e0e0] uppercase tracking-[0.2em] ml-1">Password</label>
                 <input 
                   type="password" 
@@ -110,7 +110,7 @@ const Login = () => {
               <button 
                 type="submit" 
                 disabled={loading}
-                className="w-full py-5 mt-6 bg-[#b5172c] hover:bg-[#8B1222] text-white font-black text-sm transition-all uppercase tracking-[0.3em] border-b-4 border-[#710f1c] active:translate-y-1 cursor-pointer"
+                className="w-full py-5 mt-4 bg-[#b5172c] hover:bg-[#8B1222] text-white font-black text-sm transition-all uppercase tracking-[0.3em] border-b-4 border-[#710f1c] active:translate-y-1 cursor-pointer"
               >
                 {loading ? "VERIFYING..." : "Unlock Vault"}
               </button>
@@ -118,7 +118,7 @@ const Login = () => {
 
             <button 
               onClick={() => navigate('/register')} 
-              className="w-full mt-10 text-[#505258] font-black hover:text-[#FFFFFF] transition-colors text-[10px] uppercase tracking-widest border-t border-[#333333] pt-6"
+              className="w-full mt-6 text-[#505258] font-black hover:text-[#FFFFFF] transition-colors text-[10px] uppercase tracking-widest border-t border-[#333333] pt-4"
             >
               New to Aegis? <span className="text-[#b5172c]">Sign Up</span>
             </button>

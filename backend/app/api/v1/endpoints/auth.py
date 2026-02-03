@@ -21,7 +21,7 @@ def register(user_data: RegisterUser, background_tasks: BackgroundTasks, db: Ses
 
     root_folder = create_folder(
         db,
-        folder_data=FolderBase(name="root", public=False),
+        folder_data=FolderBase(name="root", public=False, path="root"),
         creator_id=new_user.id
     )
 
@@ -30,12 +30,29 @@ def register(user_data: RegisterUser, background_tasks: BackgroundTasks, db: Ses
         UserFolderBase(
             folder_id=root_folder.id,
             user_id=new_user.id,
-            encrypted_folder_key=user_data.rsa_encrypted_folder_key,
+            encrypted_folder_key=user_data.encrypted_root_folder_key,
             path=str(root_folder.id).replace("-", "_"),
             readonly=False
         )
     )
 
+    shared_folder = create_folder(
+        db,
+        folder_data=FolderBase(name="shared", public=False, path="shared"),
+        creator_id=new_user.id
+    )
+
+    create_user_folder(
+        db,
+        UserFolderBase(
+            folder_id=shared_folder.id,
+            user_id=new_user.id,
+            encrypted_folder_key=user_data.encrypted_shared_folder_key,
+            path=str(shared_folder.id).replace("-", "_"),
+            readonly=False
+        )
+    )
+    
     db.commit()
 
     background_tasks.add_task(send_welcome_email, user_data.email, user_data.username)
