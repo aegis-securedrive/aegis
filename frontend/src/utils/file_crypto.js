@@ -61,7 +61,7 @@ async function importRawKey(raw) {
 export async function encryptFile(file, F) {
   const key = await importRawKey(F);
   const plain = await file.arrayBuffer();
-  const iv = crypto.getRandomValues(new Uint8Array(AES_GCM_IV_LEN));
+  const iv = new Uint8Array(F.slice(0, AES_GCM_IV_LEN));
   const encrypted = await crypto.subtle.encrypt(
     { name: "AES-GCM", iv, tagLength: AES_GCM_TAG_LEN * 8 },
     key,
@@ -70,7 +70,7 @@ export async function encryptFile(file, F) {
   const combined = new Uint8Array(iv.byteLength + encrypted.byteLength);
   combined.set(iv, 0);
   combined.set(new Uint8Array(encrypted), iv.byteLength);
-  
+
   return new Blob([combined]);
 }
 
@@ -88,7 +88,7 @@ export async function decryptFile(encryptedBlob, F) {
     key,
     data
   );
-  
+
   return new Blob([decrypted]);
 }
 
@@ -144,21 +144,4 @@ export async function decryptKeyWithFolderKey(EFK, FolK) {
   );
 }
 
-/**
- * Decrypt EFolK (encrypted folder key, JSON { encryptedKey, iv, tag }) with master key.
- * Uses forge to match auth_crypto encryption. Returns FolK as Uint8Array (32 bytes).
- */
-export function decryptFolderKey(EFolK, masterKey) {
-  const obj = typeof EFolK === "string" ? JSON.parse(EFolK) : EFolK;
-  const encryptedKey = forge.util.decode64(obj.encryptedKey);
-  const iv = forge.util.decode64(obj.iv);
-  const tag = forge.util.decode64(obj.tag);
-  const decipher = forge.cipher.createDecipher("AES-GCM", masterKey);
-  decipher.start({ iv, tag: forge.util.createBuffer(tag) });
-  decipher.update(forge.util.createBuffer(encryptedKey));
-  if (!decipher.finish()) throw new Error("EFolK decrypt failed");
-  const out = decipher.output.getBytes();
-  const bytes = new Uint8Array(out.length);
-  for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i);
-  return bytes;
-}
+

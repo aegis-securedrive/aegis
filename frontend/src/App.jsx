@@ -42,8 +42,8 @@ const App = () => {
             } 
           />
           
-          <Route path="/dashboard" element={<Navigate to="/" replace />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="/dashboard/:vaultType" element={<RootHandler />} />
+          <Route path="/dashboard" element={<Navigate to="/dashboard/root" replace />} />
         </Routes>
       </Router>
     </AuthProvider>

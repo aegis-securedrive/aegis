@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import AegisLoader from '../Shared/AegisLoader';
 import { getFoldersMe, getFolderFiles } from '../../utils/api';
 import { uploadFile, downloadFile } from '../../utils/fileTransfer';
+import { useParams, Link } from 'react-router-dom';
+import { FileText, Download, Share2, MoreVertical, Edit2, FolderInput, Info, Trash2, Loader2, Shield, Share } from 'lucide-react';
 
 const Dashboard = () => {
   const { user, logout, masterKey } = useAuth();
@@ -12,10 +14,23 @@ const Dashboard = () => {
   const [folders, setFolders] = useState([]);
   const [files, setFiles] = useState([]);
   const [rootFolder, setRootFolder] = useState(null);
+  const [view, setView] = useState('vaults');
   const [uploading, setUploading] = useState(false);
   const [downloadingId, setDownloadingId] = useState(null);
   const [transferError, setTransferError] = useState('');
   const fileInputRef = useRef(null);
+  const { vaultType } = useParams();
+  const currentVault = vaultType || 'root';
+  const [activeMenu, setActiveMenu] = useState(null); // Track which dropdown is open
+
+  // Helper to format bytes to human-readable string
+  const formatFileSize = (bytes) => {
+    if (bytes === 0) return '0 B';
+    const k = 1024;
+    const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -23,19 +38,39 @@ const Dashboard = () => {
       try {
         const list = await getFoldersMe();
         if (cancelled) return;
-        setFolders(list);
+
         const root = list.find((f) => f.parent_id == null);
-        if (root) {
-          setRootFolder(root);
+        if (root) setRootFolder(root);
+
+        setFiles([]); // Clear files immediately to avoid stale data
+
+
+        // Automatically load files based on which sidebar item is active
+        if (currentVault === 'root' && root) {
           const fileList = await getFolderFiles(root.folder_id);
           if (!cancelled) setFiles(fileList);
+        } else if (currentVault === 'shared') {
+          setFiles([]); // Shared is empty for now
         }
       } catch (e) {
-        if (!cancelled) setTransferError(e?.message || 'Failed to load folders');
+        setTransferError('System synchronization failed.');
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [currentVault]); // This triggers whenever you click the sidebar
+
+
+  const enterVault = async (vault) => {
+    if (!vault) return;
+    setTransferError('');
+    try {
+      const fileList = await getFolderFiles(vault.folder_id);
+      setFiles(fileList);
+      setView('files'); // Switch the UI to show files
+    } catch (e) {
+      setTransferError('Could not access vault resources');
+    }
+  };
 
   const refreshFiles = async () => {
     if (!rootFolder) return;
@@ -89,9 +124,6 @@ const Dashboard = () => {
 
   const handleLogout = async () => {
     if (stage === 'processing') return;
-    
-    const startTime = Date.now();
-    
     setStage('processing');
     try {
       setTimeout(async () => {
@@ -112,10 +144,10 @@ const Dashboard = () => {
 
   return (
     <div className="flex h-screen bg-[#0a0a0a] text-[#FFFFFF] font-['Outfit'] overflow-hidden">
-      
+
       {/* 1. CONTENT BLUR ZONE: Using your custom blur class for the lockdown effect */}
       <div className={`flex w-full h-full transition-all duration-700 ${stage === 'processing' ? 'system-lockdown-blur' : ''}`}>
-        
+
         <aside className="w-64 border-r border-[#757780]/30 bg-[#1e1e1e] flex flex-col shrink-0">
           <div className="p-6 flex items-center gap-3 border-b border-[#757780]/30 h-20">
             <img src="/aegis-block.png" alt="AEGIS Logo" className="w-12 h-12 object-contain" />
@@ -123,16 +155,22 @@ const Dashboard = () => {
           </div>
 
           <nav className="flex-1 px-4 space-y-2 mt-8">
-            <div className="p-3 bg-[#b5172c]/10 text-[#b5172c] border-l-4 border-[#b5172c] font-black text-[11px] uppercase tracking-[0.25em] cursor-default mb-4">
+            <div className="p-3 bg-[#b5172c]/10 text-[#b5172c] border-l-4 border-[#b5172c] font-black text-[11px] uppercase tracking-[0.25em] mb-4">
               Filesystem
             </div>
-            <button className="w-full flex items-center gap-4 px-4 py-4 text-xs font-black text-[#A0A0A0] hover:text-white hover:bg-white/5 transition-all uppercase tracking-widest">
-              <span className="material-symbols-outlined font-black text-base">folder</span>
-              All Vaults
+            <button
+              onClick={() => navigate('/dashboard/root')}
+              className={`w-full flex items-center gap-4 px-4 py-4 text-xs font-black transition-all uppercase tracking-widest ${currentVault === 'root' ? 'text-white bg-white/5' : 'text-[#A0A0A0] hover:text-white'}`}
+            >
+              <Shield className="w-4 h-4" />
+              Root Vault
             </button>
-            <button className="w-full flex items-center gap-4 px-4 py-4 text-xs font-black text-[#505258] uppercase tracking-widest cursor-not-allowed opacity-40">
-              <span className="material-symbols-outlined font-black text-base">share</span>
-              Shared
+            <button
+              onClick={() => navigate('/dashboard/shared')}
+              className={`w-full flex items-center gap-4 px-4 py-4 text-xs font-black transition-all uppercase tracking-widest ${currentVault === 'shared' ? 'text-white bg-white/5' : 'text-[#A0A0A0] hover:text-white'}`}
+            >
+              <Share className="w-4 h-4" />
+              Shared Vault
             </button>
           </nav>
 
@@ -142,7 +180,7 @@ const Dashboard = () => {
               <p className="text-xs font-black text-white truncate uppercase tracking-widest">
                 {user?.username || 'ROOT_ADM'}
               </p>
-              <button 
+              <button
                 onClick={handleLogout}
                 disabled={stage === 'processing'}
                 className="mt-4 w-full py-2 bg-[#710f1c]/10 hover:bg-[#b5172c] text-[#b5172c] hover:text-white border border-[#b5172c]/40 text-[9px] font-black transition-all uppercase tracking-widest cursor-pointer disabled:opacity-50"
@@ -155,7 +193,11 @@ const Dashboard = () => {
 
         <main className="flex-1 flex flex-col bg-[#1e1e1e]">
           <header className="h-20 border-b border-[#757780]/30 flex items-center justify-between px-10 shrink-0">
-            <h2 className="text-2xl font-black text-white uppercase tracking-[0.15em]">Root Vault</h2>
+            <div className="flex items-center gap-4">
+              <h2 className="text-2xl font-black text-white uppercase tracking-[0.15em]">
+                {currentVault === 'shared' ? 'Shared Vault' : 'Root Vault'}
+              </h2>
+            </div>
             <div className="flex items-center gap-6">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
@@ -177,55 +219,126 @@ const Dashboard = () => {
             </div>
           </header>
 
-          <section className="p-10 flex-1 overflow-y-auto">
+          <section className="p-10 pt-7 flex-1 overflow-y-auto">
             {transferError && (
               <div className="mb-6 p-4 bg-[#b5172c]/10 border border-[#b5172c]/30 text-[#b5172c] text-[10px] font-black uppercase tracking-widest">
                 {transferError}
               </div>
             )}
-            {!masterKey && (
-              <div className="mb-6 p-4 bg-amber-500/10 border border-amber-500/30 text-amber-500 text-[10px] font-black uppercase tracking-widest">
-                Re-login required for upload/download. Master key not in session.
-              </div>
-            )}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              <div className="col-span-full p-6 bg-[#b5172c]/5 border border-[#b5172c]/30 relative overflow-hidden group max-w-2xl">
-                <h3 className="text-xl font-black text-white mb-1 uppercase tracking-tighter">Identity Active</h3>
-                <p className="text-[#A0A0A0] text-[10px] font-black leading-tight uppercase tracking-[0.1em]">
-                  Your sovereign encryption layer is fully operational.<br /> All filesystem interactions are currently <span className="text-[#b15761]">end-to-end encrypted.</span>
+
+            {files.length === 0 ? (
+              <div className="flex flex-col items-center justify-center h-64 border border-[#333333] border-dashed">
+                <p className="text-[#505258] font-black uppercase tracking-[0.3em] text-[10px]">
+                  {currentVault === 'root' ? 'ROOT VAULT IS EMPTY' : 'NO SHARED RESOURCES FOUND'}
                 </p>
               </div>
-
-              {rootFolder && (
-                <div className="p-6 bg-[#2B2B2B]/40 border border-[#333333] hover:border-[#b5172c] transition-all cursor-pointer group max-w-xs">
-                  <div className="w-10 h-10 border border-[#333333] text-[#757780] group-hover:text-[#b5172c] group-hover:border-[#b5172c] flex items-center justify-center mb-4 transition-colors">
-                    <span className="material-symbols-outlined text-3xl font-black">folder</span>
-                  </div>
-                  <h4 className="text-sm font-black text-white uppercase tracking-[0.1em] mb-1">{rootFolder.name || 'Root'}</h4>
-                  <p className="text-[#757780] text-[9px] font-black uppercase tracking-widest opacity-80">Encrypted // {files.length} Resources</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {/* Header Row */}
+                <div className="grid grid-cols-12 px-6 py-3 text-[11px] font-black text-[#505258] uppercase tracking-[0.3em] border-b border-[#333333]">
+                  <div className="col-span-7 text-left">File Name</div>
+                  <div className="col-span-2 text-center">Size</div>
+                  <div className="col-span-1 text-center">Timestamp</div>
+                  <div className="col-span-2 text-right pr-4">Actions</div>
                 </div>
-              )}
 
-              {files.map((f) => (
-                <div
-                  key={f.folder_file_id || f.id}
-                  className="p-6 bg-[#2B2B2B]/40 border border-[#333333] hover:border-[#b5172c] transition-all group max-w-xs flex flex-col"
-                >
-                  <div className="w-10 h-10 border border-[#333333] text-[#757780] group-hover:text-[#b5172c] group-hover:border-[#b5172c] flex items-center justify-center mb-4 transition-colors">
-                    <span className="material-symbols-outlined text-3xl font-black">description</span>
+                {/* File Rows */}
+                {files.map((f) => (
+                  <div key={f.id} className="grid grid-cols-12 items-center px-6 py-5 bg-[#1A1A1A]/40 border border-[#333333] hover:border-[#b5172c]/40 transition-all group relative">
+                    <div className="col-span-7 flex items-center gap-4">
+                      <FileText className="text-[#757780] group-hover:text-[#b5172c] transition-colors w-5 h-5" />
+                      <div className="flex flex-col">
+                        <span className="text-sm font-black text-white uppercase tracking-wider truncate">{f.file_name}</span>
+                        <span className="text-[9px] text-[#505258] font-bold uppercase tracking-widest">
+                          UID: {f.id.slice(0, 8)}...
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="col-span-2 flex justify-center">
+                      <span className="text-[11px] font-bold text-[#757780] uppercase tracking-widest">
+                        {f.file_size ? formatFileSize(f.file_size) : 'Unknown'}
+                      </span>
+                    </div>
+
+                    <div className="col-span-1 flex flex-col items-center text-center">
+                      <span className="text-[11px] font-black text-[#757780] uppercase tracking-widest">
+                        {new Date(f.created_at).toLocaleDateString()}
+                      </span>
+                      <span className="text-[11px] font-bold text-[#505258] uppercase tracking-[0.2em]">
+                        {new Date(f.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+
+                    <div className="col-span-2 flex justify-end items-center gap-4 relative">
+                      {/* Download Action */}
+                      <button
+                        onClick={() => handleDownload(f.folder_file_id || f.id)}
+                        disabled={!masterKey || downloadingId !== null}
+                        className="text-[#757780] hover:text-[#b5172c] transition-colors disabled:opacity-50"
+                        title="Download"
+                      >
+                        {downloadingId === (f.folder_file_id || f.id) ? (
+                          <Loader2 className="w-5 h-5 animate-spin" />
+                        ) : (
+                          <Download className="w-5 h-5" />
+                        )}
+                      </button>
+
+                      {/* Share Action*/}
+                      <button
+                        className="text-[#757780] hover:text-[#b5172c] transition-colors"
+                        title="Share"
+                      >
+                        <Share2 className="w-5 h-5" />
+                      </button>
+
+                      {/* More Menu Trigger */}
+                      <div className="relative">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveMenu(activeMenu === f.id ? null : f.id);
+                          }}
+                          className={`text-[#757780] hover:text-white transition-colors ${activeMenu === f.id ? 'text-white' : ''}`}
+                        >
+                          <MoreVertical className="w-5 h-5" />
+                        </button>
+
+                        {/* Dropdown Menu */}
+                        {activeMenu === f.id && (
+                          <>
+                            <div
+                              className="fixed inset-0 z-40"
+                              onClick={() => setActiveMenu(null)}
+                            />
+                            <div className="absolute right-0 top-8 w-40 bg-[#1A1A1A] border border-[#333333] z-50 flex flex-col py-1 shadow-2xl">
+                              <button className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left">
+                                <Edit2 className="w-3.5 h-3.5" />
+                                Rename
+                              </button>
+                              <button className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left">
+                                <FolderInput className="w-3.5 h-3.5" />
+                                Move
+                              </button>
+                              <div className="h-[1px] bg-[#333333] my-1" />
+                              <button className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left">
+                                <Info className="w-3.5 h-3.5" />
+                                Details
+                              </button>
+                              <button className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-red-500 hover:bg-red-500/10 transition-colors text-left border-t border-[#333333] mt-1">
+                                <Trash2 className="w-3.5 h-3.5" />
+                                Delete
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
                   </div>
-                  <h4 className="text-sm font-black text-white uppercase tracking-[0.1em] mb-1 truncate">{f.file_name}</h4>
-                  <p className="text-[#757780] text-[9px] font-black uppercase tracking-widest opacity-80 mb-4">Encrypted file</p>
-                  <button
-                    onClick={() => handleDownload(f.folder_file_id || f.id)}
-                    disabled={!masterKey || downloadingId !== null}
-                    className="mt-auto py-2 px-4 bg-[#b5172c]/10 hover:bg-[#b5172c] text-[#b5172c] hover:text-white border border-[#b5172c]/40 text-[9px] font-black uppercase tracking-widest transition-all disabled:opacity-50"
-                  >
-                    {downloadingId === (f.folder_file_id || f.id) ? 'DECRYPTING…' : 'Download'}
-                  </button>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </section>
         </main>
       </div>
@@ -245,7 +358,7 @@ const Dashboard = () => {
             <div className="mb-12 transform scale-110">
               <AegisLoader />
             </div>
-            
+
             <div className="text-center space-y-6">
               <div className="space-y-3">
                 <p className="text-[#b5172c] font-black text-sm tracking-[0.5em] uppercase animate-pulse">
@@ -255,7 +368,7 @@ const Dashboard = () => {
                   Please Wait...
                 </p>
               </div>
-              
+
               <div className="space-y-2 pt-4 border-t border-[#b5172c]/20">
                 <p className="text-[#cccccc] text-xs font-bold tracking-widest uppercase">
                   Closing Secure Session...

@@ -1,4 +1,5 @@
 import forge from "node-forge";
+import { generateAndEncryptFolderKey } from "./folder_crypto";
 
 /* hash password and split the hash */
 export const hashPassword = async (email, password) => {
@@ -8,7 +9,7 @@ export const hashPassword = async (email, password) => {
 
     const hashResult = await argon2.hash({
         pass: pass,
-        salt: salt, 
+        salt: salt,
         time: 10,
         mem: 65536,
         hashLen: 64,
@@ -16,7 +17,7 @@ export const hashPassword = async (email, password) => {
     });
 
     const fullHash = forge.util.createBuffer(hashResult.hash).getBytes();
-    
+
     return {
         masterKey: fullHash.slice(0, 32),
         authHash: fullHash.slice(32, 64)
@@ -26,7 +27,7 @@ export const hashPassword = async (email, password) => {
 /* Generate RSA key pair */
 const generateKeyPair = () => {
     return new Promise((resolve, reject) => {
-        forge.pki.rsa.generateKeyPair({bits: 4096, workers: -1}, (err, keypair) => {
+        forge.pki.rsa.generateKeyPair({ bits: 4096, workers: -1 }, (err, keypair) => {
             if (err) return reject(err);
             resolve({
                 publicKey: forge.pki.publicKeyToPem(keypair.publicKey),
@@ -41,7 +42,7 @@ const encryptPrivateKey = (privateKey, masterKey) => {
     const iv = forge.random.getBytesSync(12);
     const cipher = forge.cipher.createCipher('AES-GCM', masterKey);
 
-    cipher.start({iv: iv});
+    cipher.start({ iv: iv });
     cipher.update(forge.util.createBuffer(privateKey, 'utf8'));
     cipher.finish();
 
@@ -52,36 +53,23 @@ const encryptPrivateKey = (privateKey, masterKey) => {
     };
 };
 
-/* Generate folder key and encrypt with master key */
-const generateAndEncryptFolderKey = (masterKey) => {
-    const folderKey = forge.random.getBytesSync(32);
-    const iv = forge.random.getBytesSync(12);
-    const cipher = forge.cipher.createCipher('AES-GCM', masterKey);
 
-    cipher.start({ iv: iv });
-    cipher.update(forge.util.createBuffer(folderKey));
-    cipher.finish();
-
-    return {
-        encryptedKey: forge.util.encode64(cipher.output.getBytes()),
-        iv: forge.util.encode64(iv),
-        tag: forge.util.encode64(cipher.mode.tag.getBytes())
-    };
-};
 
 /* Everything put together */
 export const initiateRegistration = async (email, password) => {
     const { masterKey, authHash } = await hashPassword(email, password);
-    
+
     const { publicKey, privateKey } = await generateKeyPair();
-    
+
     const encryptedPrivateKey = encryptPrivateKey(privateKey, masterKey);
-    const encryptedFolderKey = generateAndEncryptFolderKey(masterKey);
+    const rootFolderKey = generateAndEncryptFolderKey(masterKey);
+    const sharedFolderKey = generateAndEncryptFolderKey(masterKey);
 
     return {
         authHash: forge.util.encode64(authHash),
         rsa_public_key: publicKey,
         rsa_encrypted_private_key: encryptedPrivateKey,
-        rsa_encrypted_folder_key: encryptedFolderKey
+        encrypted_root_folder_key: rootFolderKey,
+        encrypted_shared_folder_key: sharedFolderKey
     };
 };

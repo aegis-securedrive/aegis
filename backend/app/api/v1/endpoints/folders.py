@@ -6,7 +6,7 @@ from app.core.database import get_db
 from app.core.dependencies import get_current_user
 from app.services.folder_services import create_folder, create_user_folder, verify_folder_access
 from app.schemas.folder_schemas import FolderBase, UserFolderBase, UserFolderRead, FolderCreateRequest, UserFolderListItem
-from app.models import UserFolder, Folder, FolderFile
+from app.models import UserFolder, Folder, FolderFile, File
 
 router = APIRouter(prefix="/folders", tags=['Folder Services'])
 
@@ -43,7 +43,8 @@ def list_folder_files(
     """List files in a folder. Verifies folder access."""
     verify_folder_access(db, current_user, folder_id)
     files = (
-        db.query(FolderFile)
+        db.query(FolderFile, File.file_size)
+        .join(File, File.id == FolderFile.file_id)
         .filter(FolderFile.folder_id == folder_id)
         .all()
     )
@@ -54,8 +55,9 @@ def list_folder_files(
             "file_id": str(f.file_id),
             "file_name": f.file_name,
             "created_at": f.created_at.isoformat() if f.created_at else None,
+            "file_size": size,
         }
-        for f in files
+        for f, size in files
     ]
 
 @router.post("/", response_model=UserFolderRead)

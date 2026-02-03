@@ -3,20 +3,20 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { API_BASE_URL, getHeaders } from '../../utils/api';
 import { initiateRegistration } from '../../utils/auth_crypto';
-import AegisLoader from '../Shared/AegisLoader'; 
+import AegisLoader from '../Shared/AegisLoader';
 import LandingLayout from '../Landing/LandingLayout';
 import Navbar from '../Landing/Navbar';
 
 const Register = () => {
   const navigate = useNavigate();
-  const [stage, setStage] = useState('idle'); 
+  const [stage, setStage] = useState('idle');
   const [formData, setFormData] = useState({ email: '', username: '', password: '', confirmPassword: '' });
   const [status, setStatus] = useState({ error: '' });
 
   const handleRegister = async (e) => {
     e.preventDefault();
     const startTime = Date.now();
-    
+
     if (formData.password !== formData.confirmPassword) {
       return setStatus({ error: "PROTOCOL ERROR: PASSWORDS DO NOT MATCH" });
     }
@@ -36,7 +36,8 @@ const Register = () => {
         auth_hash: vaultData.authHash,
         rsa_public_key: vaultData.rsa_public_key,
         rsa_encrypted_private_key: JSON.stringify(vaultData.rsa_encrypted_private_key),
-        rsa_encrypted_folder_key: JSON.stringify(vaultData.rsa_encrypted_folder_key)
+        encrypted_root_folder_key: JSON.stringify(vaultData.encrypted_root_folder_key),
+        encrypted_shared_folder_key: JSON.stringify(vaultData.encrypted_shared_folder_key)
       };
 
       const response = await fetch(`${API_BASE_URL}/auth/register`, {
@@ -49,7 +50,7 @@ const Register = () => {
 
       const elapsedTime = Date.now() - startTime;
       const remainingTime = Math.max(0, 4000 - elapsedTime);
-      
+
       setTimeout(() => {
         setStage('idle');
         navigate("/login");
@@ -67,7 +68,7 @@ const Register = () => {
       <div className={`transition-all duration-700 ${stage === 'processing' ? 'content-blur-zone' : ''}`}>
         <Navbar />
         <div className="relative flex items-center justify-center min-h-screen pt-24 pb-12 px-6 font-['Outfit'] overflow-hidden">
-          
+
           {/* MAIN REGISTER CARD: Updated to Glassmorphism */}
           <div className={`w-full max-w-md bg-[#1e1e1e]/80 backdrop-blur-md border border-[#333333] relative rounded-none shadow-[0_20px_50px_rgba(0,0,0,0.9)] overflow-hidden z-10 transition-all duration-500 ${stage !== 'idle' ? 'opacity-0 scale-95 pointer-events-none' : 'opacity-100'}`}>
             <div className="p-10">
@@ -90,50 +91,50 @@ const Register = () => {
 
                 <div className="space-y-2">
                   <label className="text-[11px] font-black text-[#e0e0e0] uppercase tracking-[0.2em] ml-1">Email Address</label>
-                  <input 
+                  <input
                     type="email" required placeholder="operator@aegis.sys"
                     className="w-full bg-[#1A1A1A]/60 border border-[#333333] px-4 py-4 text-white focus:border-[#b5172c] outline-none text-sm tracking-[0.1em] transition-all"
-                    onChange={(e) => setFormData({...formData, email: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   />
                 </div>
 
                 <div className="space-y-2">
                   <label className="text-[11px] font-black text-[#e0e0e0] uppercase tracking-[0.2em] ml-1">UserName</label>
-                  <input 
+                  <input
                     type="text" required placeholder="username"
                     className="w-full bg-[#1A1A1A]/60 border border-[#333333] px-4 py-4 text-white focus:border-[#b5172c] outline-none text-sm tracking-[0.1em] transition-all"
-                    onChange={(e) => setFormData({...formData, username: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                   />
                 </div>
 
                 <div className="space-y-2">
                   <label className="text-[11px] font-black text-[#e0e0e0] uppercase tracking-[0.2em] ml-1">Password</label>
-                  <input 
+                  <input
                     type="password" required
                     className="w-full bg-[#1A1A1A]/60 border border-[#333333] px-4 py-4 text-white focus:border-[#b5172c] outline-none text-xs tracking-widest transition-all"
-                    onChange={(e) => setFormData({...formData, password: e.target.value})}
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <label className="text-[11px] font-black text-[#e0e0e0] uppercase tracking-[0.2em] ml-1">Confirm Password</label>
-                  <input 
-                    type="password" required
-                    className="w-full bg-[#1A1A1A]/60 border border-[#333333] px-4 py-4 text-white focus:border-[#b5172c] outline-none text-xs tracking-widest transition-all"
-                    onChange={(e) => setFormData({...formData, confirmPassword: e.target.value})}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                   />
                 </div>
 
-                <button 
-                  type="submit" 
+                <div className="space-y-2">
+                  <label className="text-[11px] font-black text-[#e0e0e0] uppercase tracking-[0.2em] ml-1">Confirm Password</label>
+                  <input
+                    type="password" required
+                    className="w-full bg-[#1A1A1A]/60 border border-[#333333] px-4 py-4 text-white focus:border-[#b5172c] outline-none text-xs tracking-widest transition-all"
+                    onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
+                  />
+                </div>
+
+                <button
+                  type="submit"
                   className="w-full py-5 mt-6 bg-[#b5172c] hover:bg-[#8B1222] text-white font-black text-sm transition-all uppercase tracking-[0.3em] border-b-4 border-[#710f1c] active:translate-y-1 cursor-pointer"
                 >
                   <span className="relative z-10">Sign Up</span>
                 </button>
               </form>
 
-              <button 
-                onClick={() => navigate('/login')} 
+              <button
+                onClick={() => navigate('/login')}
                 className="w-full mt-10 text-[#505258] font-black hover:text-[#FFFFFF] transition-colors text-[10px] uppercase tracking-widest border-t border-[#333333] pt-6"
               >
                 Existing User? <span className="text-[#b5172c]">Sign In</span>
@@ -149,12 +150,12 @@ const Register = () => {
           {/* HUD Elements */}
           <div className="absolute inset-0 bg-gradient-to-b from-[#b5172c]/5 via-transparent to-transparent pointer-events-none" />
           <div className="absolute inset-0 border-[1px] border-[#b5172c]/10 pointer-events-none" />
-          
+
           <div className="relative z-10 flex flex-col items-center justify-center w-full">
             <div className="mb-12 transform scale-110">
               <AegisLoader />
             </div>
-            
+
             <div className="text-center space-y-6">
               <div className="space-y-3">
                 <p className="text-[#b5172c] font-black text-sm tracking-[0.5em] uppercase animate-pulse">
@@ -164,7 +165,7 @@ const Register = () => {
                   Please Wait...
                 </p>
               </div>
-              
+
               <div className="space-y-2 pt-4 border-t border-[#b5172c]/20">
                 <p className="text-[#cccccc] text-xs font-bold tracking-widest uppercase">
                   Creating Identity...

@@ -5,8 +5,8 @@ import {
   decryptFile,
   encryptKeyWithFolderKey,
   decryptKeyWithFolderKey,
-  decryptFolderKey,
 } from "./file_crypto";
+import { decryptFolderKey } from "./folder_crypto";
 import { uploadInit, uploadComplete, downloadMeta } from "./api";
 
 /**
@@ -49,7 +49,6 @@ export async function uploadFile(file, folder, masterKey) {
     const putRes = await fetch(url, {
       method: "PUT",
       body: chunk
-      // headers: { "Content-Type": "application/octet-stream" },
     });
     if (!putRes.ok) throw new Error(`Upload part ${partNumber} failed`);
     const etag = putRes.headers.get("ETag") || putRes.headers.get("etag");
