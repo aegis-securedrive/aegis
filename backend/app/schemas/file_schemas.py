@@ -53,7 +53,6 @@ class CompleteUpload(BaseModel):
 # File Rename
 class Rename(BaseModel):
     new_name: str
-    folder_file_id: UUID
 
 
 class RenameResult(BaseModel):
@@ -80,13 +79,12 @@ class DeleteResult(BaseModel):
 
 # File Move
 class Move(BaseModel):
-    folder_file_id: UUID
+    new_encrypted_file_key: str
     target_folder_id: UUID
 
 
 class MoveResult(BaseModel):
     folder_file_id: UUID
-    file_id: UUID
     src_folder_id: UUID
     dest_folder_id: UUID
     file_name: str

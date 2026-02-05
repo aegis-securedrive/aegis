@@ -9,6 +9,7 @@ export async function authFetch(url, options = {}) {
     ...options,
     credentials: "include",
     headers: { ...getHeaders(), ...options.headers },
+    cache: "no-store",
   });
   return res;
 }
@@ -54,6 +55,93 @@ export async function downloadMeta(folderFileId) {
   if (!res.ok) {
     const e = await res.json().catch(() => ({}));
     throw new Error(e.detail || "Download failed");
+  }
+  return res.json();
+}
+
+export async function renameFile(folderFileId, newName) {
+  const res = await authFetch(`${API_BASE_URL}/files/folder_files/${folderFileId}/rename`, {
+    method: "PATCH",
+    body: JSON.stringify({ new_name: newName })
+  });
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({}));
+    throw new Error(e.detail || "Rename failed");
+  }
+  return res.json();
+}
+
+export async function deleteFile(folderFileId) {
+  const res = await authFetch(`${API_BASE_URL}/files/folder_files/${folderFileId}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({}));
+    throw new Error(e.detail || "Delete failed");
+  }
+  return res.json();
+}
+
+export async function moveFile(folderFileId, targetFolderId, newEncryptedKey) {
+  const res = await authFetch(`${API_BASE_URL}/files/folder_files/${folderFileId}/move`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      target_folder_id: targetFolderId,
+      encrypted_file_key: newEncryptedKey
+    })
+  });
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({}));
+    throw new Error(e.detail || "Move failed");
+  }
+  return res.json();
+}
+
+export async function createFolder(payload) {
+  const res = await authFetch(`${API_BASE_URL}/folders/`, {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({}));
+    throw new Error(e.detail || "Folder creation Failed");
+  }
+  return res.json();
+}
+
+export async function renameFolder(folderId, newName) {
+  const res = await authFetch(`${API_BASE_URL}/folders/${folderId}/rename`, {
+    method: "PATCH",
+    body: JSON.stringify({ new_name: newName })
+  });
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({}));
+    throw new Error(e.detail || "Rename failed");
+  }
+  return res.json();
+}
+
+export async function deleteFolder(folderId) {
+  const res = await authFetch(`${API_BASE_URL}/folders/${folderId}`, {
+    method: "DELETE",
+    cache: "no-store",
+  });
+  if (res.status === 204) return true;
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({}));
+    throw new Error(e.detail || "Delete failed");
+  }
+  return res.json();
+}
+
+export async function moveFolder(folderId, targetParentFolderId) {
+  const res = await authFetch(`${API_BASE_URL}/folders/${folderId}/move`, {
+    method: "PATCH",
+    body: JSON.stringify({ target_parent_folder_id: targetParentFolderId })
+  });
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({}));
+    throw new Error(e.detail || "Move failed");
   }
   return res.json();
 }

@@ -229,11 +229,13 @@ def delete_file(folder_file_id: uuid.UUID, db: Session, user_id: uuid.UUID):
             )
 
         db.delete(folder_file)
+        db.flush()
+        
         file_entry.ref_count -= 1
         remaining_ref = file_entry.ref_count
         file_id = file_entry.id
 
-        if file_entry.ref_count == 0:
+        if file_entry.ref_count <= 0:
             try:
                 s3_utils.delete_object(file_entry.s3_key)
             except Exception as e:
@@ -270,6 +272,7 @@ def move_file(
     folder_file_id: uuid.UUID,
     dest_folder_id: uuid.UUID,
     user_id: uuid.UUID,
+    new_key: str,
     db: Session,
 ):
 
@@ -332,6 +335,7 @@ def move_file(
         )
 
     folder_file.folder_id = dest_folder_id
+    folder_file.encrypted_file_key = new_key
     db.add(folder_file)
     db.flush()
     db.commit()
@@ -339,7 +343,6 @@ def move_file(
 
     return {
         "folder_file_id": folder_file_id,
-        "file_id": folder_file.file_id,
         "source_folder_id": src_folder_id,
         "target_folder_id": dest_folder_id,
         "file_name": folder_file.file_name,
