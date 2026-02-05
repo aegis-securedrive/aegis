@@ -68,9 +68,10 @@ async def download_file(
 
 
 @router.patch(
-    "/folder_files/{folder__file_id}/rename", response_model=file_schemas.RenameResult
+    "/folder_files/{folder_file_id}/rename", response_model=file_schemas.RenameResult
 )
 async def rename_file_in_folder(
+    folder_file_id: uuid.UUID,
     payload: file_schemas.Rename,
     db: Session = Depends(get_db),
     user_id: str = Depends(get_current_user),
@@ -78,27 +79,20 @@ async def rename_file_in_folder(
     result = file_services.rename_file(
         db=db,
         user_id=user_id,
-        folder_file_id=payload.folder_file_id,
+        folder_file_id=folder_file_id,
         new_name=payload.new_name,
     )
     return result
 
 
 @router.delete(
-    "/folder_files/{folder_file_id}/delete", response_model=file_schemas.DeleteResult
+    "/folder_files/{folder_file_id}", response_model=file_schemas.DeleteResult
 )
 async def delete_file(
     folder_file_id: uuid.UUID,
     db: Session = Depends(get_db),
     user_id: str = Depends(get_current_user),
 ):
-    if delete_data is None:
-        delete_data = file_schemas.FileDelete()
-
-    if not delete_data.confirm:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST, detail="Deletion not confirmed"
-        )
 
     result = file_services.delete_file(
         folder_file_id=folder_file_id, db=db, user_id=user_id
@@ -109,14 +103,16 @@ async def delete_file(
 @router.patch(
     "/folder_files/{folder_file_id}/move", response_model=file_schemas.MoveResult
 )
-async def delete_file(
+async def move_file(
+    folder_file_id: uuid.UUID,
     payload: file_schemas.Move,
     db: Session = Depends(get_db),
     user_id: str = Depends(get_current_user),
 ):
     result = file_services.move_file(
-        folder_file_id=payload.folder_file_id,
+        folder_file_id=folder_file_id,
         dest_folder_id=payload.target_folder_id,
+        new_key=payload.new_encrypted_file_key,
         db=db,
         user_id=user_id,
     )

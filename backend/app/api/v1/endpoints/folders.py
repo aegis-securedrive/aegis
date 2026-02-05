@@ -4,9 +4,12 @@ from uuid import UUID
 from typing import List
 from app.core.database import get_db
 from app.core.dependencies import get_current_user
-from app.services.folder_services import create_folder, create_user_folder, verify_folder_access
-from app.schemas.folder_schemas import FolderBase, UserFolderBase, UserFolderRead, FolderCreateRequest, UserFolderListItem
+from app.services.folder_services import create_folder, create_user_folder, verify_folder_access , move_folder, delete_folder, rename_folder
+from app.schemas.folder_schemas import FolderBase, UserFolderBase, UserFolderRead, FolderCreateRequest, UserFolderListItem, FolderRenameRequest, FolderMoveRequest, FolderUpdateResult, FolderDeleteResult
 from app.models import UserFolder, Folder, FolderFile, File
+from sqlalchemy_utils import Ltree
+from datetime import datetime
+
 
 router = APIRouter(prefix="/folders", tags=['Folder Services'])
 
@@ -48,17 +51,39 @@ def list_folder_files(
         .filter(FolderFile.folder_id == folder_id)
         .all()
     )
-    return [
-        {
+
+    sub_folders = (db.query(UserFolder,Folder.name)
+                   .join(Folder, Folder.id == UserFolder.folder_id)
+                   .filter(UserFolder.user_id==current_user,
+                    UserFolder.parent_id.in_(db.query(UserFolder.id)
+                                             .filter(UserFolder.folder_id==folder_id, UserFolder.user_id==current_user)))
+                    .all())
+
+    result =[]
+
+    for uf, name in sub_folders:
+        result.append({
+            "id": str(uf.id),
+            "folder_id": str(uf.folder_id),
+            "name": name,
+            "type": "folder",
+            "created_at": uf.created_at.isoformat(),
+            "size": 0 
+        })
+
+    for f, size in files:
+        result.append({
             "id": str(f.id),
             "folder_file_id": str(f.id),
             "file_id": str(f.file_id),
-            "file_name": f.file_name,
+            "name": f.file_name,
+            "type": "file",
             "created_at": f.created_at.isoformat() if f.created_at else None,
-            "file_size": size,
-        }
-        for f, size in files
-    ]
+            "size": size,
+        })
+
+
+    return result
 
 @router.post("/", response_model=UserFolderRead)
 def create_new_folder(
@@ -70,7 +95,7 @@ def create_new_folder(
         new_folder = create_folder(
             db=db,
             folder_data=FolderBase(
-                name=payload.name, public=False
+                name=payload.name, public=False, path="root"
             ),
             creator_id=current_user
         )
@@ -84,8 +109,13 @@ def create_new_folder(
 
         if not parent:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Parent folder not found")
+
+        parent_folder = db.query(Folder).filter(Folder.id == parent.folder_id).first()
+        if not parent_folder:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Parent folder structure missing")
         
-        full_path = f"{parent.path}.{path_segment}"
+        full_path = f"{parent_folder.path}.{path_segment}"
+        new_folder.path = Ltree(full_path)
 
         user_folder = create_user_folder(
             db=db,
@@ -94,7 +124,6 @@ def create_new_folder(
                 user_id=current_user,
                 encrypted_folder_key=payload.encrypted_folder_key,
                 parent_id=payload.parent_user_folder_id,
-                path=full_path,
                 readonly=False
             )
         )
@@ -108,3 +137,33 @@ def create_new_folder(
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Could not create folder.")
         
 
+
+@router.patch("/{folder_id}/rename", response_model=FolderUpdateResult)
+def renamefolder(folder_id: UUID, payload:FolderRenameRequest, db:Session =Depends(get_db), user_id: str= Depends(get_current_user)):
+    folder=rename_folder(db, user_id, folder_id, payload.new_name)
+    return {
+        "id": folder.id,
+        "name": folder.name,
+        "updated_at": folder.updated_at,
+        "message": "Folder renamed successfully"
+    }
+
+
+
+@router.delete("/{folder_id}", status_code=204)
+def deletefolder(folder_id: UUID , db:Session =Depends(get_db), user_id: str =Depends(get_current_user)):
+    delete_folder(db,user_id,folder_id)
+    return 
+
+
+@router.patch("/{folder_id}/move", response_model=FolderUpdateResult)
+def movefolder( folder_id: UUID, payload:FolderMoveRequest , db:Session=Depends(get_db), user_id:str=Depends(get_current_user)):
+    folder= move_folder(db,user_id,folder_id,payload.target_parent_folder_id)
+    return{
+        "id": folder.id,
+        "name": folder.name,
+        "updated_at": folder.updated_at,
+        "message": "Folder moved successfully"
+    }
+
+    

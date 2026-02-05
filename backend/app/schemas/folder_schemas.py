@@ -46,3 +46,23 @@ class UserFolderListItem(BaseModel):
     parent_id: Optional[UUID] = None
     name: str
     model_config = ConfigDict(from_attributes=True)
+
+
+class FolderRenameRequest(BaseModel):
+    new_name:str
+
+
+class FolderMoveRequest(BaseModel):
+    target_parent_folder_id: UUID
+
+
+class FolderUpdateResult(BaseModel):
+    id: UUID
+    name: str
+    updated_at: datetime
+    message: str
+
+
+class FolderDeleteResult(BaseModel):
+    id: UUID
+    message: str

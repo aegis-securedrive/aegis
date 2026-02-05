@@ -2,26 +2,27 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import AegisLoader from '../Shared/AegisLoader';
-import { getFoldersMe, getFolderFiles } from '../../utils/api';
+import { getFoldersMe, getFolderFiles, moveFile, renameFile, deleteFile, createFolder, renameFolder, moveFolder, deleteFolder } from '../../utils/api';
 import { uploadFile, downloadFile } from '../../utils/fileTransfer';
 import { useParams, Link } from 'react-router-dom';
-import { FileText, Download, Share2, MoreVertical, Edit2, FolderInput, Info, Trash2, Loader2, Shield, Share } from 'lucide-react';
+import { FileText, Download, Share2, MoreVertical, Edit2, FolderInput,FolderPlus, Info, Trash2, Loader2, Shield, Share, Folder } from 'lucide-react';
+import { decryptKeyWithFolderKey, encryptKeyWithFolderKey } from '../../utils/file_crypto';
+import { decryptFolderKey, generateAndEncryptFolderKey } from '../../utils/folder_crypto';
 
 const Dashboard = () => {
   const { user, logout, masterKey } = useAuth();
   const navigate = useNavigate();
   const [stage, setStage] = useState('idle');
-  const [folders, setFolders] = useState([]);
   const [files, setFiles] = useState([]);
   const [rootFolder, setRootFolder] = useState(null);
-  const [view, setView] = useState('vaults');
   const [uploading, setUploading] = useState(false);
   const [downloadingId, setDownloadingId] = useState(null);
   const [transferError, setTransferError] = useState('');
   const fileInputRef = useRef(null);
   const { vaultType } = useParams();
   const currentVault = vaultType || 'root';
-  const [activeMenu, setActiveMenu] = useState(null); // Track which dropdown is open
+  const [activeMenu, setActiveMenu] = useState(null);
+  const [folderList, setFolderList] = useState([]);
 
   // Helper to format bytes to human-readable string
   const formatFileSize = (bytes) => {
@@ -32,51 +33,191 @@ const Dashboard = () => {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
 
+  const handleMove = async (fileObj, targetFolderId, targetFolderEncryptedKey) => {
+    if (!masterKey) return;
+
+    try {
+      const sourceFolderKey = await decryptFolderKey(rootFolder.encrypted_folder_key, masterKey);
+
+      const rawFileKey = await decryptKeyWithFolderKey(fileObj.encrypted_folder_key, sourceFolderKey);
+
+      const targetFolderKey = await decryptKeyWithFolderKey(targetFolderEncryptedKey, masterKey);
+
+      const newEncryptedKeyObj = await encryptKeyWithFolderKey(rawFileKey, targetFolderKey);
+
+      const newEncryptedKey = JSON.stringify(newEncryptedKeyObj);
+
+      await moveFile(fileObj.folder_file_id || fileObj.id, targetFolderId, newEncryptedKey);
+      await refreshFiles();
+    } catch (err) {
+      console.log("Error in moving file: ", err);
+      setTransferError(err?.message || 'Failed to move file');
+    }
+  }
+
+  const handleDelete = async (fileId) => {
+    if (!confirm("Confirm to Delete this file")) return;
+
+    try {
+      setFiles(prev => prev.filter(f => (f.folder_file_id || f.id) !== fileId));
+
+      await deleteFile(fileId);
+      await refreshFiles();
+    } catch (err) {
+      console.log("Error in deleting file: ", err);
+      setTransferError(err?.message || 'Deletion Failed');
+      await refreshFiles();
+    }
+  }
+
+  const handleRename = async (fileId, currentName) => {
+    const newName = prompt("Enter new name", currentName);
+    if (!newName) return;
+
+    try {
+      setFiles(prev => prev.map(f => (f.folder_file_id || f.id) === fileId ? { ...f, name: newName } : f));
+
+      await renameFile(fileId, newName);
+      await refreshFiles();
+    } catch (err) {
+      console.log("Error in renaming file: ", err);
+      setTransferError(err?.message || 'Rename Failed');
+      await refreshFiles();
+    }
+  }
+
+
+
+  // Store all folders for lookup
+
+  const handleCreateFolder = async () => {
+    if (!masterKey || !rootFolder) return;
+    const name = prompt("Enter Folder Name:");
+    if (!name) return;
+
+    try {
+      let parentUserFolderId = rootFolder.id;
+
+      if (currentVault !== 'root' && currentVault !== 'shared') {
+
+        const currentFolderObj = folderList.find(f => f.folder_id === currentVault);
+        if (currentFolderObj) {
+          parentUserFolderId = currentFolderObj.id;
+        } else {
+          setTransferError("Could not verify parent folder identity.");
+          return;
+        }
+      }
+
+      const keyData = generateAndEncryptFolderKey(masterKey);
+
+      await createFolder({
+        name: name,
+        parent_user_folder_id: parentUserFolderId,
+        encrypted_folder_key: JSON.stringify(keyData)
+      });
+      await refreshFiles();
+    } catch (err) {
+      setTransferError(err?.message || 'Failed to create folder');
+    }
+  };
+
+
+  const handleFolderAction = async (action, folderObj) => {
+
+    try {
+      const folderId = folderObj.folder_id;
+
+      if (action == 'rename') {
+        const newName = prompt("Enter new name", folderObj.name);
+        if (newName) {
+          // Optimistic Update
+          setFiles(prev => prev.map(f => f.folder_id === folderId ? { ...f, name: newName } : f));
+
+          await renameFolder(folderId, newName);
+          await refreshFiles();
+        }
+      }
+      else if (action == 'delete') {
+        if (confirm("Delete this folder and all contents?")) {
+          setFiles(prev => prev.filter(f => f.folder_id !== folderId));
+
+          await deleteFolder(folderId);
+          await refreshFiles();
+        }
+      }
+      else if (action == 'move') {
+        const targetId = prompt("Enter Target Folder ID:");
+        if (targetId) {
+          await moveFolder(folderId, targetId);
+          await refreshFiles();
+        }
+      }
+    } catch (err) {
+      console.error("Folder action error:", err);
+      setTransferError(err?.message || 'Folder action failed');
+      await refreshFiles();
+    }
+  }
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
         const list = await getFoldersMe();
         if (cancelled) return;
+        setFolderList(list);
 
         const root = list.find((f) => f.parent_id == null);
         if (root) setRootFolder(root);
 
-        setFiles([]); // Clear files immediately to avoid stale data
+        setFiles([]);
 
 
-        // Automatically load files based on which sidebar item is active
         if (currentVault === 'root' && root) {
           const fileList = await getFolderFiles(root.folder_id);
           if (!cancelled) setFiles(fileList);
         } else if (currentVault === 'shared') {
-          setFiles([]); // Shared is empty for now
+          setFiles([]); //shared vault
+        }
+        else {
+          try {
+            const fileList = await getFolderFiles(currentVault);
+            if (!cancelled) setFiles(fileList);
+          }
+          catch (err) {
+            console.error(err);
+            setTransferError(err?.message || 'Failed to load files');
+          }
         }
       } catch (e) {
         setTransferError('System synchronization failed.');
       }
     })();
     return () => { cancelled = true; };
-  }, [currentVault]); // This triggers whenever you click the sidebar
+  }, [currentVault]);
 
 
-  const enterVault = async (vault) => {
-    if (!vault) return;
-    setTransferError('');
-    try {
-      const fileList = await getFolderFiles(vault.folder_id);
-      setFiles(fileList);
-      setView('files'); // Switch the UI to show files
-    } catch (e) {
-      setTransferError('Could not access vault resources');
-    }
-  };
 
   const refreshFiles = async () => {
-    if (!rootFolder) return;
+    if (currentVault === 'shared') return;
+
     try {
-      const list = await getFolderFiles(rootFolder.folder_id);
-      setFiles(list);
+      let targetId = null;
+
+      if (currentVault === 'root') {
+        if (!rootFolder) return;
+        targetId = rootFolder.folder_id;
+      } else {
+        targetId = currentVault;
+      }
+      if (targetId) {
+        const list = await getFolderFiles(targetId);
+        setFiles(list);
+      }
+
+      const folders = await getFoldersMe();
+      setFolderList(folders);
     } catch (e) {
       setTransferError(e?.message || 'Failed to refresh files');
     }
@@ -92,12 +233,32 @@ const Dashboard = () => {
     const file = e.target.files?.[0];
     if (!file || !masterKey || !rootFolder) return;
     e.target.value = '';
+
+    let targetId= rootFolder.folder_id;
+    let targetKey=rootFolder.encrypted_folder_key;
+
+    if(currentVault !=='root' && currentVault!=='shared'){
+      const folderObj=folderList.find(f=>f.folder_id=== currentVault);
+      if(folderObj){
+        targetId=folderObj.folder_id;
+        targetKey=folderObj.encrypted_folder_key;
+      }
+      else{
+        setTransferError('Invalid folder');
+        return;
+      }
+    }
+    else if(currentVault==='shared'){
+      setTransferError('Cannot upload in shared folder');
+      return;
+    }
+
     setUploading(true);
     setTransferError('');
     try {
       await uploadFile(file, {
-        folderId: rootFolder.folder_id,
-        encryptedFolderKey: rootFolder.encrypted_folder_key,
+        folderId:targetId,
+        encryptedFolderKey: targetKey,
       }, masterKey);
       await refreshFiles();
     } catch (err) {
@@ -193,22 +354,56 @@ const Dashboard = () => {
 
         <main className="flex-1 flex flex-col bg-[#1e1e1e]">
           <header className="h-20 border-b border-[#757780]/30 flex items-center justify-between px-10 shrink-0">
-            <div className="flex items-center gap-4">
-              <h2 className="text-2xl font-black text-white uppercase tracking-[0.15em]">
-                {currentVault === 'shared' ? 'Shared Vault' : 'Root Vault'}
-              </h2>
+            <div className="flex items-center gap-2">
+              <nav className="flex items-center text-sm font-black uppercase tracking-widest text-[#757780]">
+                <button
+                  onClick={() => navigate('/dashboard/root')}
+                  className={`hover:text-white transition-colors ${currentVault === 'root' ? 'text-white' : ''}`}
+                >
+                  Root
+                </button>
+                {currentVault !== 'root' && currentVault !== 'shared' && (() => {
+                  // Calculate breadcrumbs by traversing up from current folder
+                  const crumbs = [];
+                  let curr = folderList.find(f => f.folder_id === currentVault);
+                  while (curr && curr.parent_id) { // Stop at root (parent_id is null)
+                    crumbs.unshift(curr);
+                    curr = folderList.find(f => f.id === curr.parent_id);
+                  }
+                  return crumbs.map(folder => (
+                    <React.Fragment key={folder.folder_id}>
+                      <span className="mx-2 text-[#333333]">/</span>
+                      <button
+                        onClick={() => navigate(`/dashboard/${folder.folder_id}`)}
+                        className={`hover:text-white transition-colors ${folder.folder_id === currentVault ? 'text-white' : ''}`}
+                      >
+                        {folder.name}
+                      </button>
+                    </React.Fragment>
+                  ));
+                })()}
+              </nav>
             </div>
             <div className="flex items-center gap-6">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
                 <span className="text-[10px] font-black text-[#A0A0A0] uppercase tracking-widest">RSA-4096 Secure</span>
               </div>
+
+              <button
+                onClick={handleCreateFolder}
+                title="Create New Folder"
+                className="group p-3 border border-[#333333] rounded-[4px] hover:border-[#b5172c] transition-all"
+              >
+                <FolderPlus className="w-5 h-5 text-[#757780] group-hover:text-[#b5172c]" />
+              </button>
               <input
                 ref={fileInputRef}
                 type="file"
                 className="hidden"
                 onChange={handleFileChange}
               />
+
               <button
                 onClick={handleUploadClick}
                 disabled={!masterKey || !rootFolder || uploading}
@@ -229,7 +424,11 @@ const Dashboard = () => {
             {files.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-64 border border-[#333333] border-dashed">
                 <p className="text-[#505258] font-black uppercase tracking-[0.3em] text-[10px]">
-                  {currentVault === 'root' ? 'ROOT VAULT IS EMPTY' : 'NO SHARED RESOURCES FOUND'}
+                  {currentVault === 'root'
+                    ? 'ROOT VAULT IS EMPTY'
+                    : currentVault === 'shared'
+                      ? 'NO SHARED RESOURCES FOUND'
+                      : 'FOLDER IS EMPTY'}
                 </p>
               </div>
             ) : (
@@ -246,9 +445,14 @@ const Dashboard = () => {
                 {files.map((f) => (
                   <div key={f.id} className="grid grid-cols-12 items-center px-6 py-5 bg-[#1A1A1A]/40 border border-[#333333] hover:border-[#b5172c]/40 transition-all group relative">
                     <div className="col-span-7 flex items-center gap-4">
-                      <FileText className="text-[#757780] group-hover:text-[#b5172c] transition-colors w-5 h-5" />
-                      <div className="flex flex-col">
-                        <span className="text-sm font-black text-white uppercase tracking-wider truncate">{f.file_name}</span>
+                      {f.type === 'folder' ? (
+                        <Folder className="text-yellow-500 w-5 h-5 fill-yellow-500/20" />
+                      ) : (
+                        <FileText className="text-[#757780] group-hover:text-[#b5172c] transition-colors w-5 h-5" />
+                      )}
+
+                      <div className="flex flex-col cursor-pointer" onClick={() => f.type === 'folder' && navigate(`/dashboard/${f.folder_id}`)}>
+                        <span className="text-sm font-black text-white uppercase tracking-wider truncate">{f.name}</span>
                         <span className="text-[9px] text-[#505258] font-bold uppercase tracking-widest">
                           UID: {f.id.slice(0, 8)}...
                         </span>
@@ -257,7 +461,7 @@ const Dashboard = () => {
 
                     <div className="col-span-2 flex justify-center">
                       <span className="text-[11px] font-bold text-[#757780] uppercase tracking-widest">
-                        {f.file_size ? formatFileSize(f.file_size) : 'Unknown'}
+                        {f.size ? formatFileSize(f.size) : 'Unknown'}
                       </span>
                     </div>
 
@@ -313,23 +517,73 @@ const Dashboard = () => {
                               onClick={() => setActiveMenu(null)}
                             />
                             <div className="absolute right-0 top-8 w-40 bg-[#1A1A1A] border border-[#333333] z-50 flex flex-col py-1 shadow-2xl">
-                              <button className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left">
-                                <Edit2 className="w-3.5 h-3.5" />
-                                Rename
-                              </button>
-                              <button className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left">
-                                <FolderInput className="w-3.5 h-3.5" />
-                                Move
-                              </button>
-                              <div className="h-[1px] bg-[#333333] my-1" />
-                              <button className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left">
-                                <Info className="w-3.5 h-3.5" />
-                                Details
-                              </button>
-                              <button className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-red-500 hover:bg-red-500/10 transition-colors text-left border-t border-[#333333] mt-1">
-                                <Trash2 className="w-3.5 h-3.5" />
-                                Delete
-                              </button>
+
+                              {/* FOLDER ACTIONS */}
+                              {f.type === 'folder' ? (
+                                <>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleFolderAction('rename', f);
+                                      setActiveMenu(null);
+                                    }}
+                                    className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left"
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5" /> Rename
+                                  </button>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleFolderAction('move', f);
+                                      setActiveMenu(null);
+                                    }}
+                                    className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left"
+                                  >
+                                    <FolderInput className="w-3.5 h-3.5" /> Move
+                                  </button>
+                                  <div className="h-[1px] bg-[#333333] my-1" />
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleFolderAction('delete', f);
+                                      setActiveMenu(null);
+                                    }}
+                                    className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-red-500 hover:bg-red-500/10 transition-colors text-left border-t border-[#333333] mt-1"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" /> Delete
+                                  </button>
+                                </>
+                              ) : (
+                                /* FILE ACTIONS */
+                                <>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleRename(f.folder_file_id || f.id, f.name || f.file_name);
+                                      setActiveMenu(null);
+                                    }}
+                                    className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left"
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5" /> Rename
+                                  </button>
+                                  <div className="h-[1px] bg-[#333333] my-1" />
+                                  <button
+                                    className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left"
+                                  >
+                                    <Info className="w-3.5 h-3.5" /> Details
+                                  </button>
+                                  <button
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleDelete(f.folder_file_id || f.id);
+                                      setActiveMenu(null);
+                                    }}
+                                    className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-red-500 hover:bg-red-500/10 transition-colors text-left border-t border-[#333333] mt-1"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" /> Delete
+                                  </button>
+                                </>
+                              )}
                             </div>
                           </>
                         )}
