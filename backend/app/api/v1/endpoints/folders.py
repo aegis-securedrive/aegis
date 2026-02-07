@@ -79,6 +79,8 @@ def list_folder_files(
             "name": f.file_name,
             "type": "file",
             "created_at": f.created_at.isoformat() if f.created_at else None,
+            "encrypted_file_key": f.encrypted_file_key,
+            "public": f.public,
             "size": size,
         })
 

@@ -1,7 +1,23 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from uuid import UUID
+from typing import Optional, List
+from datetime import datetime
 
 class MakeFilePublic(BaseModel):
     folder_file_id: UUID
-    hash: str
+    hash: Optional[str] = None
 
+class SharedItem(BaseModel):
+    id: UUID
+    name: str
+    type: str
+    created_at: datetime
+    is_public: bool = False
+    wrapped_key: Optional[str] = None
+    owner_username: Optional[str] = None
+    model_config = ConfigDict(from_attributes=True)
+
+class SharingOverview(BaseModel):
+    public_assets: List[SharedItem]
+    received_assets: List[SharedItem]
+    sent_assets: List[SharedItem]

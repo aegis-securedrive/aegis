@@ -8,7 +8,6 @@ LtreeStr = Annotated[str, BeforeValidator(lambda v: str(v) if v is not None else
 # Base Folder
 class FolderBase(BaseModel):
     name: str
-    public: bool = False
     path: LtreeStr
 
 # Read Folder
@@ -23,6 +22,8 @@ class UserFolderBase(BaseModel):
     user_id: UUID
     encrypted_folder_key: str
     parent_id: Optional[UUID] = None
+    public: bool = False
+
     readonly: bool = False
 
 # User Folder Read

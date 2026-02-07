@@ -20,7 +20,7 @@ export const RootHandler = () => {
           className="min-h-screen bg-[#020617] flex flex-col items-center justify-center relative overflow-hidden"
         >
           {/* Ambient background glow */}
-          <div className="absolute w-[600px] h-[600px] bg-red-900/10 rounded-full blur-[120px] animate-pulse pointer-events-none" />
+          <div className="absolute w-150 h-150 bg-red-900/10 rounded-full blur-[120px] animate-pulse pointer-events-none" />
           
           <div className="relative z-10 flex flex-col items-center">
             <AegisLoader />
@@ -45,11 +45,11 @@ export const RootHandler = () => {
 
           {/* Bottom Branding Bar */}
           <div className="absolute bottom-10 left-10 right-10 flex justify-between items-center opacity-30">
-            <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-red-800 to-transparent" />
+            <div className="h-px flex-1 bg-linear-to-r from-transparent via-red-800 to-transparent" />
             <span className="mx-6 font-mono text-[9px] text-red-500 uppercase tracking-widest">
               Aegis Secure Protocol v2.0
             </span>
-            <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-red-800 to-transparent" />
+            <div className="h-px flex-1 bg-linear-to-r from-transparent via-red-800 to-transparent" />
           </div>
         </motion.div>
       ) : (

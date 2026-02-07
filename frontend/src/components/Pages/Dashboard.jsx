@@ -2,12 +2,14 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import AegisLoader from '../Shared/AegisLoader';
-import { getFoldersMe, getFolderFiles, moveFile, renameFile, deleteFile, createFolder, renameFolder, moveFolder, deleteFolder } from '../../utils/api';
+import { getFoldersMe, getFolderFiles, moveFile, renameFile, deleteFile, createFolder, renameFolder, moveFolder, deleteFolder, getSharingOverview } from '../../utils/api';
 import { uploadFile, downloadFile } from '../../utils/fileTransfer';
 import { useParams, Link } from 'react-router-dom';
-import { FileText, Download, Share2, MoreVertical, Edit2, FolderInput,FolderPlus, Info, Trash2, Loader2, Shield, Share, Folder } from 'lucide-react';
+import { FileText, Download, Share2, MoreVertical, Edit2, FolderInput,FolderPlus, Info, Trash2, Loader2, Shield, Share, Folder, Copy, X, ExternalLink, ShieldCheck } from 'lucide-react';
 import { decryptKeyWithFolderKey, encryptKeyWithFolderKey } from '../../utils/file_crypto';
 import { decryptFolderKey, generateAndEncryptFolderKey } from '../../utils/folder_crypto';
+import { shareFilePublicly } from '../../utils/shareTransfer';
+import { makeFilePrivate } from '../../utils/api';
 
 const Dashboard = () => {
   const { user, logout, masterKey } = useAuth();
@@ -23,6 +25,9 @@ const Dashboard = () => {
   const currentVault = vaultType || 'root';
   const [activeMenu, setActiveMenu] = useState(null);
   const [folderList, setFolderList] = useState([]);
+  const [shareModel, setShareModel] = useState({open: false, link: '', fileName: ''});
+  const [activeShareMenu, setActiveShareMenu] = useState(null);
+  const [sharedData, setSharedData] = useState({ public_assets: [], received_assets: [], sent_assets: [] });
 
   // Helper to format bytes to human-readable string
   const formatFileSize = (bytes) => {
@@ -160,10 +165,12 @@ const Dashboard = () => {
     }
   }
 
-  useEffect(() => {
+useEffect(() => {
     let cancelled = false;
+    
     (async () => {
       try {
+        // 1. Always sync the folder list for sidebars and breadcrumbs
         const list = await getFoldersMe();
         if (cancelled) return;
         setFolderList(list);
@@ -171,36 +178,56 @@ const Dashboard = () => {
         const root = list.find((f) => f.parent_id == null);
         if (root) setRootFolder(root);
 
-        setFiles([]);
-
-
-        if (currentVault === 'root' && root) {
-          const fileList = await getFolderFiles(root.folder_id);
-          if (!cancelled) setFiles(fileList);
-        } else if (currentVault === 'shared') {
-          setFiles([]); //shared vault
-        }
-        else {
+        // 2. Handle 'Shared' vault vs 'Standard' vault
+        if (currentVault === 'shared') {
+          setFiles([]); // Clear existing file rows immediately
+          
           try {
-            const fileList = await getFolderFiles(currentVault);
-            if (!cancelled) setFiles(fileList);
+            const data = await getSharingOverview();
+            if (!cancelled) {
+              setSharedData(data);
+            }
+          } catch (err) {
+            if (!cancelled) setTransferError(err.message);
           }
-          catch (err) {
+        } 
+        else {
+          // Normal vault logic
+          try {
+            // Determine if we use root ID or currentVault UUID
+            const targetId = currentVault === 'root' ? root?.folder_id : currentVault;
+            
+            if (targetId) {
+              const fileList = await getFolderFiles(targetId);
+              if (!cancelled) setFiles(fileList);
+            }
+          } catch (err) {
             console.error(err);
-            setTransferError(err?.message || 'Failed to load files');
+            if (!cancelled) setTransferError(err?.message || 'Failed to load files');
           }
         }
       } catch (e) {
-        setTransferError('System synchronization failed.');
+        if (!cancelled) setTransferError('System synchronization failed.');
       }
     })();
+
     return () => { cancelled = true; };
-  }, [currentVault]);
+  }, [currentVault, rootFolder?.folder_id]); // Added rootFolder?.folder_id to ensure it fires once root is known
 
 
 
   const refreshFiles = async () => {
-    if (currentVault === 'shared') return;
+    if (currentVault === 'shared') {
+      try {
+        const data = await getSharingOverview();
+        setSharedData(data);
+        const folders = await getFoldersMe();
+        setFolderList(folders);
+      } catch (e) {
+        setTransferError('Failed to refresh');
+      }
+      return;
+    }
 
     try {
       let targetId = null;
@@ -303,201 +330,332 @@ const Dashboard = () => {
     }
   };
 
+  const handleMakePublic = async (fileObj) => {
+    setActiveMenu(null);
+    setActiveShareMenu(null);
+
+    try {
+      let targetFolder = rootFolder;
+      if (currentVault !== 'root') {
+        targetFolder = folderList.find(f => f.folder_id === currentVault);
+      }
+
+      const link = await shareFilePublicly(fileObj, targetFolder, masterKey);
+      setShareModel({open: true, link, fileName: fileObj.name});
+      await refreshFiles();
+    } catch (err) {
+      setTransferError(err.message || "Sharing failed");
+    }
+  };
+
+  const handleRevokePublic = async (fileId) => {
+    try {
+      await makeFilePrivate(fileId);
+      await refreshFiles();
+    } catch (err) {
+      setTransferError(err.message || "Revocation failed");
+    }
+  };
+
   return (
-    <div className="flex h-screen bg-[#0a0a0a] text-[#FFFFFF] font-['Outfit'] overflow-hidden">
+  <div className="flex h-screen bg-[#0a0a0a] text-[#FFFFFF] font-['Outfit'] overflow-hidden">
+    {/* 1. CONTENT BLUR ZONE */}
+    <div className={`flex w-full h-full transition-all duration-700 ${stage === 'processing' ? 'system-lockdown-blur' : ''}`}>
 
-      {/* 1. CONTENT BLUR ZONE: Using your custom blur class for the lockdown effect */}
-      <div className={`flex w-full h-full transition-all duration-700 ${stage === 'processing' ? 'system-lockdown-blur' : ''}`}>
+      {/* SIDEBAR */}
+      <aside className="w-64 border-r border-[#757780]/30 bg-[#1e1e1e] flex flex-col shrink-0">
+        <div className="p-6 flex items-center gap-3 border-b border-[#757780]/30 h-20">
+          <img src="/aegis-block.png" alt="AEGIS Logo" className="w-12 h-12 object-contain" />
+          <span className="text-lg font-black tracking-[0.2em] text-white uppercase">Aegis</span>
+        </div>
 
-        <aside className="w-64 border-r border-[#757780]/30 bg-[#1e1e1e] flex flex-col shrink-0">
-          <div className="p-6 flex items-center gap-3 border-b border-[#757780]/30 h-20">
-            <img src="/aegis-block.png" alt="AEGIS Logo" className="w-12 h-12 object-contain" />
-            <span className="text-lg font-black tracking-[0.2em] text-white uppercase">Aegis</span>
+        <nav className="flex-1 px-4 space-y-2 mt-8">
+          <div className="p-3 bg-[#b5172c]/10 text-[#b5172c] border-l-4 border-[#b5172c] font-black text-[11px] uppercase tracking-[0.25em] mb-4">
+            Filesystem
           </div>
+          <button
+            onClick={() => navigate('/dashboard/root')}
+            className={`w-full flex items-center gap-4 px-4 py-4 text-xs font-black transition-all uppercase tracking-widest ${currentVault === 'root' ? 'text-white bg-white/5' : 'text-[#A0A0A0] hover:text-white'}`}
+          >
+            <Shield className="w-4 h-4" />
+            Root Vault
+          </button>
+          <button
+            onClick={() => navigate('/dashboard/shared')}
+            className={`w-full flex items-center gap-4 px-4 py-4 text-xs font-black transition-all uppercase tracking-widest ${currentVault === 'shared' ? 'text-white bg-white/5' : 'text-[#A0A0A0] hover:text-white'}`}
+          >
+            <Share className="w-4 h-4" />
+            Shared Vault
+          </button>
+        </nav>
 
-          <nav className="flex-1 px-4 space-y-2 mt-8">
-            <div className="p-3 bg-[#b5172c]/10 text-[#b5172c] border-l-4 border-[#b5172c] font-black text-[11px] uppercase tracking-[0.25em] mb-4">
-              Filesystem
-            </div>
+        <div className="p-3 border-t border-[#757780]/30 bg-[#1A1A1A]">
+          <div className="p-4 border border-[#333333] rounded-sm hover:border-[#b5172c] transition-all group">
+            <p className="text-[9px] font-black text-[#b5172c] uppercase tracking-[0.3em] mb-1">Active Operator</p>
+            <p className="text-xs font-black text-white truncate uppercase tracking-widest">
+              {user?.username || 'ROOT_ADM'}
+            </p>
             <button
-              onClick={() => navigate('/dashboard/root')}
-              className={`w-full flex items-center gap-4 px-4 py-4 text-xs font-black transition-all uppercase tracking-widest ${currentVault === 'root' ? 'text-white bg-white/5' : 'text-[#A0A0A0] hover:text-white'}`}
+              onClick={handleLogout}
+              disabled={stage === 'processing'}
+              className="mt-4 w-full py-2 bg-[#710f1c]/10 hover:bg-[#b5172c] text-[#b5172c] hover:text-white border border-[#b5172c]/40 text-[9px] font-black transition-all uppercase tracking-widest cursor-pointer disabled:opacity-50"
             >
-              <Shield className="w-4 h-4" />
-              Root Vault
+              {stage === 'processing' ? 'TERMINATING...' : 'Terminate Session'}
             </button>
-            <button
-              onClick={() => navigate('/dashboard/shared')}
-              className={`w-full flex items-center gap-4 px-4 py-4 text-xs font-black transition-all uppercase tracking-widest ${currentVault === 'shared' ? 'text-white bg-white/5' : 'text-[#A0A0A0] hover:text-white'}`}
-            >
-              <Share className="w-4 h-4" />
-              Shared Vault
-            </button>
-          </nav>
+          </div>
+        </div>
+      </aside>
 
-          <div className="p-3 border-t border-[#757780]/30 bg-[#1A1A1A]">
-            <div className="p-4 border border-[#333333] rounded-[4px] hover:border-[#b5172c] transition-all group">
-              <p className="text-[9px] font-black text-[#b5172c] uppercase tracking-[0.3em] mb-1">Active Operator</p>
-              <p className="text-xs font-black text-white truncate uppercase tracking-widest">
-                {user?.username || 'ROOT_ADM'}
-              </p>
+      {/* MAIN CONTENT */}
+      <main className="flex-1 flex flex-col bg-[#1e1e1e]">
+        <header className="h-20 border-b border-[#757780]/30 flex items-center justify-between px-10 shrink-0">
+          <div className="flex items-center gap-2">
+            <nav className="flex items-center text-sm font-black uppercase tracking-widest text-[#757780]">
               <button
-                onClick={handleLogout}
-                disabled={stage === 'processing'}
-                className="mt-4 w-full py-2 bg-[#710f1c]/10 hover:bg-[#b5172c] text-[#b5172c] hover:text-white border border-[#b5172c]/40 text-[9px] font-black transition-all uppercase tracking-widest cursor-pointer disabled:opacity-50"
+                onClick={() => navigate('/dashboard/root')}
+                className={`hover:text-white transition-colors ${currentVault === 'root' ? 'text-white' : ''}`}
               >
-                {stage === 'processing' ? 'TERMINATING...' : 'Terminate Session'}
+                Root
               </button>
-            </div>
+              {currentVault !== 'root' && currentVault !== 'shared' && (() => {
+                const crumbs = [];
+                let curr = folderList.find(f => f.folder_id === currentVault);
+                while (curr && curr.parent_id) {
+                  crumbs.unshift(curr);
+                  curr = folderList.find(f => f.id === curr.parent_id);
+                }
+                return crumbs.map(folder => (
+                  <React.Fragment key={folder.folder_id}>
+                    <span className="mx-2 text-[#333333]">/</span>
+                    <button
+                      onClick={() => navigate(`/dashboard/${folder.folder_id}`)}
+                      className={`hover:text-white transition-colors ${folder.folder_id === currentVault ? 'text-white' : ''}`}
+                    >
+                      {folder.name}
+                    </button>
+                  </React.Fragment>
+                ));
+              })()}
+            </nav>
           </div>
-        </aside>
 
-        <main className="flex-1 flex flex-col bg-[#1e1e1e]">
-          <header className="h-20 border-b border-[#757780]/30 flex items-center justify-between px-10 shrink-0">
+          <div className="flex items-center gap-6">
             <div className="flex items-center gap-2">
-              <nav className="flex items-center text-sm font-black uppercase tracking-widest text-[#757780]">
-                <button
-                  onClick={() => navigate('/dashboard/root')}
-                  className={`hover:text-white transition-colors ${currentVault === 'root' ? 'text-white' : ''}`}
-                >
-                  Root
-                </button>
-                {currentVault !== 'root' && currentVault !== 'shared' && (() => {
-                  // Calculate breadcrumbs by traversing up from current folder
-                  const crumbs = [];
-                  let curr = folderList.find(f => f.folder_id === currentVault);
-                  while (curr && curr.parent_id) { // Stop at root (parent_id is null)
-                    crumbs.unshift(curr);
-                    curr = folderList.find(f => f.id === curr.parent_id);
-                  }
-                  return crumbs.map(folder => (
-                    <React.Fragment key={folder.folder_id}>
-                      <span className="mx-2 text-[#333333]">/</span>
-                      <button
-                        onClick={() => navigate(`/dashboard/${folder.folder_id}`)}
-                        className={`hover:text-white transition-colors ${folder.folder_id === currentVault ? 'text-white' : ''}`}
-                      >
-                        {folder.name}
-                      </button>
-                    </React.Fragment>
-                  ));
-                })()}
-              </nav>
+              <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+              <span className="text-[10px] font-black text-[#A0A0A0] uppercase tracking-widest">RSA-4096 Secure</span>
             </div>
-            <div className="flex items-center gap-6">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
-                <span className="text-[10px] font-black text-[#A0A0A0] uppercase tracking-widest">RSA-4096 Secure</span>
+
+            <button
+              onClick={handleCreateFolder}
+              className="group p-3 border border-[#333333] rounded-sm hover:border-[#b5172c] transition-all"
+            >
+              <FolderPlus className="w-5 h-5 text-[#757780] group-hover:text-[#b5172c]" />
+            </button>
+
+            <input ref={fileInputRef} type="file" className="hidden" onChange={handleFileChange} />
+
+            <button
+              onClick={handleUploadClick}
+              disabled={!masterKey || !rootFolder || uploading}
+              className="px-8 py-3 bg-[#b5172c] hover:bg-[#8B1222] disabled:opacity-50 text-white border-b-4 border-[#710f1c] text-[11px] font-black uppercase tracking-[0.2em] transition-all active:translate-y-1"
+            >
+              {uploading ? 'UPLOADING…' : 'Upload Resource'}
+            </button>
+          </div>
+        </header>
+
+        <section className="p-10 pt-7 flex-1 overflow-y-auto">
+          {transferError && (
+            <div className="mb-6 p-4 bg-[#b5172c]/10 border border-[#b5172c]/30 text-[#b5172c] text-[10px] font-black uppercase tracking-widest flex justify-between items-center">
+              <span>{transferError}</span>
+              <X className="w-4 h-4 cursor-pointer" onClick={() => setTransferError('')} />
+            </div>
+          )}
+
+          {currentVault === 'shared' ? (
+            <div className="space-y-12">
+              {/* RECEIVED SECTION */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-3 border-b border-[#333333] pb-2">
+                  <Download className="w-4 h-4 text-green-500" />
+                  <h2 className="text-[11px] font-black uppercase tracking-[0.3em] text-[#757780]">Received Resources</h2>
+                  <span className="text-[10px] bg-[#333333] px-2 py-0.5 rounded text-white font-mono">{sharedData.received_assets.length}</span>
+                </div>
+                {sharedData.received_assets.length === 0 ? (
+                  <p className="text-[10px] text-[#505258] font-bold uppercase tracking-widest py-4 italic">No incoming secure transfers detected</p>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {sharedData.received_assets.map(item => (
+                      <div key={item.id} className="grid grid-cols-12 items-center px-6 py-4 bg-[#1A1A1A]/60 border border-[#333333] hover:border-[#b5172c]/40 transition-all group">
+                        <div className="col-span-6 flex items-center gap-4">
+                          {item.type === 'folder' ? <Folder className="text-yellow-500 w-4 h-4" /> : <FileText className="text-[#757780] w-4 h-4" />}
+                          <div className="flex flex-col">
+                            <span className="text-xs font-black text-white uppercase tracking-wider">{item.name}</span>
+                            <span className="text-[9px] text-[#b5172c] font-black uppercase tracking-widest">Operator: {item.owner_username}</span>
+                          </div>
+                        </div>
+                        <div className="col-span-3 text-[10px] font-bold text-[#505258] uppercase tracking-widest">{new Date(item.created_at).toLocaleDateString()}</div>
+                        <div className="col-span-3 flex justify-end">
+                          <button onClick={() => navigate(`/dashboard/${item.id}`)} className="px-4 py-1.5 border border-[#333333] hover:border-[#b5172c] text-[9px] font-black uppercase tracking-widest transition-all">Open</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              <button
-                onClick={handleCreateFolder}
-                title="Create New Folder"
-                className="group p-3 border border-[#333333] rounded-[4px] hover:border-[#b5172c] transition-all"
-              >
-                <FolderPlus className="w-5 h-5 text-[#757780] group-hover:text-[#b5172c]" />
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                className="hidden"
-                onChange={handleFileChange}
-              />
-
-              <button
-                onClick={handleUploadClick}
-                disabled={!masterKey || !rootFolder || uploading}
-                className="px-8 py-3 bg-[#b5172c] hover:bg-[#8B1222] disabled:opacity-50 disabled:cursor-not-allowed text-white border-b-4 border-[#710f1c] text-[11px] font-black uppercase tracking-[0.2em] transition-all active:translate-y-1"
-              >
-                {uploading ? 'UPLOADING…' : 'Upload Resource'}
-              </button>
-            </div>
-          </header>
-
-          <section className="p-10 pt-7 flex-1 overflow-y-auto">
-            {transferError && (
-              <div className="mb-6 p-4 bg-[#b5172c]/10 border border-[#b5172c]/30 text-[#b5172c] text-[10px] font-black uppercase tracking-widest">
-                {transferError}
+              {/* PUBLIC SECTION */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-3 border-b border-[#333333] pb-2">
+                  <ExternalLink className="w-4 h-4 text-blue-400" />
+                  <h2 className="text-[11px] font-black uppercase tracking-[0.3em] text-[#757780]">Public Distribution</h2>
+                  <span className="text-[10px] bg-[#333333] px-2 py-0.5 rounded text-white font-mono">{sharedData.public_assets.length}</span>
+                </div>
+                {sharedData.public_assets.length === 0 ? (
+                  <p className="text-[10px] text-[#505258] font-bold uppercase tracking-widest py-4 italic">No active public links</p>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {sharedData.public_assets.map(item => (
+                      <div key={item.id} className="grid grid-cols-12 items-center px-6 py-4 bg-[#1A1A1A]/60 border border-[#333333] hover:border-[#b5172c]/40 transition-all group">
+                        <div className="col-span-6 flex items-center gap-4">
+                          {item.type === 'folder' ? <Folder className="text-yellow-500 w-4 h-4" /> : <FileText className="text-blue-400 w-4 h-4" />}
+                          <span className="text-xs font-black text-white uppercase tracking-wider">{item.name}</span>
+                        </div>
+                        <div className="col-span-3 text-[10px] font-bold text-[#505258] uppercase tracking-widest">{new Date(item.created_at).toLocaleDateString()}</div>
+                        <div className="col-span-3 flex justify-end">
+                          <button onClick={() => handleRevokePublic(item.id)} className="px-4 py-1.5 border border-[#333333] hover:border-red-500 text-red-500 text-[9px] font-black uppercase tracking-widest transition-all">Revoke</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
 
-            {files.length === 0 ? (
+              {/* SENT SECTION */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-3 border-b border-[#333333] pb-2">
+                  <Share2 className="w-4 h-4 text-[#b5172c]" />
+                  <h2 className="text-[11px] font-black uppercase tracking-[0.3em] text-[#757780]">Outgoing Authorizations</h2>
+                  <span className="text-[10px] bg-[#333333] px-2 py-0.5 rounded text-white font-mono">{sharedData.sent_assets.length}</span>
+                </div>
+                {sharedData.sent_assets.length === 0 ? (
+                  <p className="text-[10px] text-[#505258] font-bold uppercase tracking-widest py-4 italic">No active outgoing authorizations</p>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {sharedData.sent_assets.map(item => (
+                      <div key={item.id} className="grid grid-cols-12 items-center px-6 py-4 bg-[#1A1A1A]/60 border border-[#333333] hover:border-[#b5172c]/40 transition-all group">
+                        <div className="col-span-6 flex items-center gap-4">
+                          {item.type === 'folder' ? <Folder className="text-yellow-500 w-4 h-4" /> : <FileText className="text-[#757780] w-4 h-4" />}
+                          <div className="flex flex-col">
+                            <span className="text-xs font-black text-white uppercase tracking-wider">{item.name}</span>
+                            <span className="text-[9px] text-green-500 font-black uppercase tracking-widest">Recipient: {item.owner_username}</span>
+                          </div>
+                        </div>
+                        <div className="col-span-3 text-[10px] font-bold text-[#505258] uppercase tracking-widest">{new Date(item.created_at).toLocaleDateString()}</div>
+                        <div className="col-span-3 flex justify-end">
+                          <button className="px-4 py-1.5 border border-[#333333] hover:border-[#b5172c] text-[9px] font-black uppercase tracking-widest transition-all">Manage</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            files.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-64 border border-[#333333] border-dashed">
                 <p className="text-[#505258] font-black uppercase tracking-[0.3em] text-[10px]">
-                  {currentVault === 'root'
-                    ? 'ROOT VAULT IS EMPTY'
-                    : currentVault === 'shared'
-                      ? 'NO SHARED RESOURCES FOUND'
-                      : 'FOLDER IS EMPTY'}
+                  {currentVault === 'root' ? 'ROOT VAULT IS EMPTY' : 'FOLDER IS EMPTY'}
                 </p>
               </div>
             ) : (
               <div className="flex flex-col gap-2">
-                {/* Header Row */}
                 <div className="grid grid-cols-12 px-6 py-3 text-[11px] font-black text-[#505258] uppercase tracking-[0.3em] border-b border-[#333333]">
-                  <div className="col-span-7 text-left">File Name</div>
+                  <div className="col-span-7">File Name</div>
                   <div className="col-span-2 text-center">Size</div>
                   <div className="col-span-1 text-center">Timestamp</div>
                   <div className="col-span-2 text-right pr-4">Actions</div>
                 </div>
 
-                {/* File Rows */}
                 {files.map((f) => (
                   <div key={f.id} className="grid grid-cols-12 items-center px-6 py-5 bg-[#1A1A1A]/40 border border-[#333333] hover:border-[#b5172c]/40 transition-all group relative">
                     <div className="col-span-7 flex items-center gap-4">
                       {f.type === 'folder' ? (
                         <Folder className="text-yellow-500 w-5 h-5 fill-yellow-500/20" />
                       ) : (
-                        <FileText className="text-[#757780] group-hover:text-[#b5172c] transition-colors w-5 h-5" />
+                        <FileText className={`w-5 h-5 transition-colors ${f.public ? 'text-blue-400' : 'text-[#757780] group-hover:text-[#b5172c]'}`} />
                       )}
 
                       <div className="flex flex-col cursor-pointer" onClick={() => f.type === 'folder' && navigate(`/dashboard/${f.folder_id}`)}>
-                        <span className="text-sm font-black text-white uppercase tracking-wider truncate">{f.name}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-black text-white uppercase tracking-wider truncate">{f.name}</span>
+                          {f.public && (
+                            <span className="px-2 py-0.5 bg-blue-500/10 border border-blue-500/30 text-blue-400 text-[8px] font-bold tracking-tighter uppercase">Public</span>
+                          )}
+                        </div>
                         <span className="text-[9px] text-[#505258] font-bold uppercase tracking-widest">
                           UID: {f.id.slice(0, 8)}...
                         </span>
                       </div>
                     </div>
 
-                    <div className="col-span-2 flex justify-center">
-                      <span className="text-[11px] font-bold text-[#757780] uppercase tracking-widest">
-                        {f.size ? formatFileSize(f.size) : 'Unknown'}
-                      </span>
+                    <div className="col-span-2 flex justify-center text-[11px] font-bold text-[#757780] uppercase tracking-widest">
+                      {f.size ? formatFileSize(f.size) : '—'}
                     </div>
 
                     <div className="col-span-1 flex flex-col items-center text-center">
-                      <span className="text-[11px] font-black text-[#757780] uppercase tracking-widest">
-                        {new Date(f.created_at).toLocaleDateString()}
-                      </span>
+                      <span className="text-[11px] font-black text-[#757780] uppercase tracking-widest">{new Date(f.created_at).toLocaleDateString()}</span>
                       <span className="text-[11px] font-bold text-[#505258] uppercase tracking-[0.2em]">
                         {new Date(f.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </div>
 
                     <div className="col-span-2 flex justify-end items-center gap-4 relative">
-                      {/* Download Action */}
                       <button
                         onClick={() => handleDownload(f.folder_file_id || f.id)}
                         disabled={!masterKey || downloadingId !== null}
                         className="text-[#757780] hover:text-[#b5172c] transition-colors disabled:opacity-50"
-                        title="Download"
                       >
-                        {downloadingId === (f.folder_file_id || f.id) ? (
-                          <Loader2 className="w-5 h-5 animate-spin" />
-                        ) : (
-                          <Download className="w-5 h-5" />
+                        {downloadingId === (f.folder_file_id || f.id) ? <Loader2 className="w-5 h-5 animate-spin" /> : <Download className="w-5 h-5" />}
+                      </button>
+
+                      <div className="relative">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveShareMenu(activeShareMenu === f.id ? null : f.id);
+                          }}
+                          className={`transition-colors ${f.public ? 'text-blue-400' : 'text-[#757780] hover:text-[#b5172c]'}`}
+                        >
+                          <Share2 className="w-5 h-5" />
+                        </button>
+
+                        {activeShareMenu === f.id && (
+                          <>
+                            <div className="fixed inset-0 z-40" onClick={() => setActiveShareMenu(null)} />
+                            <div className="absolute right-0 mt-2 w-48 bg-[#1A1A1A] border border-[#333333] z-50 py-1 shadow-2xl">
+                              <button
+                                onClick={() => handleMakePublic(f)}
+                                className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" /> Share with Anyone
+                              </button>
+                              <button disabled className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#444] cursor-not-allowed text-left">
+                                <ShieldCheck className="w-3.5 h-3.5" /> Private Share (Soon)
+                              </button>
+                              {f.public && (
+                                <button
+                                  onClick={() => handleRevokePublic(f.folder_file_id || f.id)}
+                                  className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-red-500 hover:bg-red-500/10 transition-colors text-left border-t border-[#333333]"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" /> Revoke Access
+                                </button>
+                              )}
+                            </div>
+                          </>
                         )}
-                      </button>
+                      </div>
 
-                      {/* Share Action*/}
-                      <button
-                        className="text-[#757780] hover:text-[#b5172c] transition-colors"
-                        title="Share"
-                      >
-                        <Share2 className="w-5 h-5" />
-                      </button>
-
-                      {/* More Menu Trigger */}
                       <div className="relative">
                         <button
                           onClick={(e) => {
@@ -509,77 +667,31 @@ const Dashboard = () => {
                           <MoreVertical className="w-5 h-5" />
                         </button>
 
-                        {/* Dropdown Menu */}
                         {activeMenu === f.id && (
                           <>
-                            <div
-                              className="fixed inset-0 z-40"
-                              onClick={() => setActiveMenu(null)}
-                            />
+                            <div className="fixed inset-0 z-40" onClick={() => setActiveMenu(null)} />
                             <div className="absolute right-0 top-8 w-40 bg-[#1A1A1A] border border-[#333333] z-50 flex flex-col py-1 shadow-2xl">
-
-                              {/* FOLDER ACTIONS */}
                               {f.type === 'folder' ? (
                                 <>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleFolderAction('rename', f);
-                                      setActiveMenu(null);
-                                    }}
-                                    className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left"
-                                  >
+                                  <button onClick={(e) => { e.stopPropagation(); handleFolderAction('rename', f); setActiveMenu(null); }} className="px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left flex items-center gap-3">
                                     <Edit2 className="w-3.5 h-3.5" /> Rename
                                   </button>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleFolderAction('move', f);
-                                      setActiveMenu(null);
-                                    }}
-                                    className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left"
-                                  >
+                                  <button onClick={(e) => { e.stopPropagation(); handleFolderAction('move', f); setActiveMenu(null); }} className="px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left flex items-center gap-3">
                                     <FolderInput className="w-3.5 h-3.5" /> Move
                                   </button>
-                                  <div className="h-[1px] bg-[#333333] my-1" />
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleFolderAction('delete', f);
-                                      setActiveMenu(null);
-                                    }}
-                                    className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-red-500 hover:bg-red-500/10 transition-colors text-left border-t border-[#333333] mt-1"
-                                  >
+                                  <button onClick={(e) => { e.stopPropagation(); handleFolderAction('delete', f); setActiveMenu(null); }} className="px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-red-500 hover:bg-red-500/10 transition-colors text-left border-t border-[#333333] flex items-center gap-3">
                                     <Trash2 className="w-3.5 h-3.5" /> Delete
                                   </button>
                                 </>
                               ) : (
-                                /* FILE ACTIONS */
                                 <>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleRename(f.folder_file_id || f.id, f.name || f.file_name);
-                                      setActiveMenu(null);
-                                    }}
-                                    className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left"
-                                  >
+                                  <button onClick={(e) => { e.stopPropagation(); handleRename(f.folder_file_id || f.id, f.name); setActiveMenu(null); }} className="px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left flex items-center gap-3">
                                     <Edit2 className="w-3.5 h-3.5" /> Rename
                                   </button>
-                                  <div className="h-[1px] bg-[#333333] my-1" />
-                                  <button
-                                    className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left"
-                                  >
+                                  <button className="px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left flex items-center gap-3">
                                     <Info className="w-3.5 h-3.5" /> Details
                                   </button>
-                                  <button
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      handleDelete(f.folder_file_id || f.id);
-                                      setActiveMenu(null);
-                                    }}
-                                    className="flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-red-500 hover:bg-red-500/10 transition-colors text-left border-t border-[#333333] mt-1"
-                                  >
+                                  <button onClick={(e) => { e.stopPropagation(); handleDelete(f.folder_file_id || f.id); setActiveMenu(null); }} className="px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-red-500 hover:bg-red-500/10 transition-colors text-left border-t border-[#333333] flex items-center gap-3">
                                     <Trash2 className="w-3.5 h-3.5" /> Delete
                                   </button>
                                 </>
@@ -592,51 +704,65 @@ const Dashboard = () => {
                   </div>
                 ))}
               </div>
-            )}
-          </section>
-        </main>
-      </div>
+            )
+          )}
+        </section>
+      </main>
+    </div>
 
-      {/* 2. TRANSPARENT PROCESSING OVERLAY: Now uses your glass logic */}
-      {stage === 'processing' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px]">
-          {/* HUD Brackets from App.css */}
-          <div className="absolute inset-0 pointer-events-none">
-            <div className="modal-accent ma-tl" />
-            <div className="modal-accent ma-tr" />
-            <div className="modal-accent ma-bl" />
-            <div className="modal-accent ma-br" />
+    {/* SHARE RESULT MODAL */}
+    {shareModel.open && (
+      <div className="fixed inset-0 z-100 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div className="bg-[#1A1A1A] border border-[#b5172c]/40 w-full max-w-xl p-8 relative">
+          <div className="absolute inset-0 pointer-events-none opacity-20">
+            <div className="modal-accent ma-tl" /><div className="modal-accent ma-tr" />
           </div>
+          <button onClick={() => setShareModel({ ...shareModel, open: false })} className="absolute top-4 right-4 text-[#757780] hover:text-white">
+            <X className="w-6 h-6" />
+          </button>
+          <h3 className="text-[#b5172c] font-black uppercase tracking-[0.3em] text-sm mb-2 flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4" /> Public Access Link
+          </h3>
+          <p className="text-[#A0A0A0] text-[10px] uppercase font-bold tracking-widest mb-6">Resource: {shareModel.fileName}</p>
+          <div className="bg-black/50 border border-[#333333] p-4 flex items-center gap-4 mb-6 group hover:border-[#b5172c]/40 transition-colors">
+            <input readOnly value={shareModel.link} className="bg-transparent flex-1 text-xs font-mono text-white outline-none" />
+            <button
+              onClick={() => { navigator.clipboard.writeText(shareModel.link); alert("Link Copied"); }}
+              className="p-2 hover:bg-white/5 text-[#b5172c] transition-all"
+            >
+              <Copy className="w-5 h-5" />
+            </button>
+          </div>
+          <div className="p-4 bg-[#b5172c]/5 border-l-2 border-[#b5172c] text-[10px] text-[#A0A0A0] leading-relaxed uppercase tracking-widest">
+            CAUTION: This URL contains a unique decryption fragment (#). Anyone with this link can view the resource. AEGIS server does not store this key.
+          </div>
+        </div>
+      </div>
+    )}
 
-          <div className="relative z-10 flex flex-col items-center justify-center w-full">
-            <div className="mb-12 transform scale-110">
-              <AegisLoader />
+    {/* LOGOUT OVERLAY */}
+    {stage === 'processing' && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px]">
+        <div className="absolute inset-0 pointer-events-none">
+          <div className="modal-accent ma-tl" /><div className="modal-accent ma-tr" />
+          <div className="modal-accent ma-bl" /><div className="modal-accent ma-br" />
+        </div>
+        <div className="relative z-10 flex flex-col items-center justify-center w-full">
+          <div className="mb-12 transform scale-110"><AegisLoader /></div>
+          <div className="text-center space-y-6">
+            <div className="space-y-3">
+              <p className="text-[#b5172c] font-black text-sm tracking-[0.5em] uppercase animate-pulse">Logging Out</p>
+              <p className="text-white font-mono text-base font-bold tracking-[0.3em] uppercase">Please Wait...</p>
             </div>
-
-            <div className="text-center space-y-6">
-              <div className="space-y-3">
-                <p className="text-[#b5172c] font-black text-sm tracking-[0.5em] uppercase animate-pulse">
-                  Logging Out
-                </p>
-                <p className="text-white font-mono text-base font-bold tracking-[0.3em] uppercase">
-                  Please Wait...
-                </p>
-              </div>
-
-              <div className="space-y-2 pt-4 border-t border-[#b5172c]/20">
-                <p className="text-[#cccccc] text-xs font-bold tracking-widest uppercase">
-                  Closing Secure Session...
-                </p>
-                <p className="text-[#505050] text-[11px] font-bold tracking-widest mt-6 pt-4 border-t border-[#333333] uppercase">
-                  Do not close or refresh this window
-                </p>
-              </div>
+            <div className="space-y-2 pt-4 border-t border-[#b5172c]/20">
+              <p className="text-[#cccccc] text-xs font-bold tracking-widest uppercase">Closing Secure Session...</p>
             </div>
           </div>
         </div>
-      )}
-    </div>
-  );
+      </div>
+    )}
+  </div>
+);
 };
 
 export default Dashboard;

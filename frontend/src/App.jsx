@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './components/context/AuthContext';
 import { RootHandler } from './components/Shared/RootHandler';
 import Register from './components/Pages/Register';
 import Login from './components/Pages/Login';
+import PublicFileDownloadPage from './components/Pages/PublicFileDownloadPage';
 
 /**
  * GuestRoute: Prevents authenticated users from accessing Login/Register.
@@ -44,6 +45,11 @@ const App = () => {
           
           <Route path="/dashboard/:vaultType" element={<RootHandler />} />
           <Route path="/dashboard" element={<Navigate to="/dashboard/root" replace />} />
+
+          <Route 
+            path="/public/download/:folderFileId" 
+            element={<PublicFileDownloadPage />} 
+          />
         </Routes>
       </Router>
     </AuthProvider>
