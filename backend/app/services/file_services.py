@@ -24,8 +24,8 @@ def verify_file_access(
         raise HTTPException(status_code=404, detail="File not found")
 
     file_entry = db.query(File).filter(File.id == record.file_id).first()
-    is_public = file_entry.public if file_entry else False
-    has_access = is_public or db.query(
+
+    has_access = db.query(
         exists().where(
             UserFolder.user_id == user_id,
             Folder.id == UserFolder.folder_id,

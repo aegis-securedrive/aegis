@@ -32,8 +32,7 @@ class File(Base):
     s3_key: Mapped[str] = mapped_column(String, unique=True, nullable=False, default="placeholder")
     file_size: Mapped[int] = mapped_column(BigInteger, nullable=False)
     ref_count: Mapped[int] = mapped_column(Integer, default=1)
-    public: Mapped[bool] = mapped_column(Boolean, default=False)
-    public_encrypted_key_hash: Mapped[str] = mapped_column(String, nullable=True)
+    
 
 
 
@@ -43,7 +42,6 @@ class Folder(Base):
     id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String, nullable=False)
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), nullable=False)
-    public: Mapped[bool] = mapped_column(Boolean, default=False)
     path: Mapped[Ltree] = mapped_column(LtreeType, index=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
@@ -63,6 +61,8 @@ class UserFolder(Base):
     parent_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("user_folders.id"), nullable=True)
 
     readonly: Mapped[bool] = mapped_column(Boolean, default=False)
+    public: Mapped[bool] = mapped_column(Boolean, default=False)
+
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     user: Mapped["User"] = relationship(back_populates="folders")
@@ -81,6 +81,8 @@ class FolderFile(Base):
     encrypted_file_key: Mapped[str] = mapped_column(String, nullable=False, default="placeholder")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     file_type: Mapped[str] = mapped_column(String, nullable=False, server_default=text("'application/octet-stream'"))
+    public: Mapped[bool] = mapped_column(Boolean, default=False)
+    public_encrypted_key_hash: Mapped[str] = mapped_column(String, nullable=True)
 
     folder: Mapped["Folder"] = relationship(back_populates="files")
 

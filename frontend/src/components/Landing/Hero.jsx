@@ -45,8 +45,8 @@ export default function Hero({ onGetStarted, onLogin}) {
       >
         <div className="flex flex-col items-center justify-center w-14 h-20 border-4 border-white/20 rounded-full hover:border-[#b5172c]/50 transition-colors duration-500">
 
-          <div className="aegis-chevron mb-[-4px]"></div>
-          <div className="aegis-chevron mb-[-4px] opacity-50"></div>
+          <div className="aegis-chevron -mb-1"></div>
+          <div className="aegis-chevron -mb-1 opacity-50"></div>
           <div className="aegis-chevron opacity-20"></div>
 
         </div>

@@ -73,10 +73,10 @@ const Login = () => {
           <div className={`w-full max-w-md bg-[#1e1e1e]/80 backdrop-blur-md border border-[#333333] p-10 relative rounded-none shadow-[0_20px_50px_rgba(0,0,0,0.9)] overflow-hidden z-10 transition-all duration-500 ${stage !== 'idle' ? 'opacity-0 scale-95 pointer-events-none' : 'opacity-100'}`}>
             <div className="flex items-center gap-3 mb-3 border-b border-[#333333] pb-3">
               <img src="/aegis-block.png" alt="AEGIS Logo" className="w-12 h-12 object-contain" />
-              <span className="text-[15px] font-black tracking-[0.1em] text-white uppercase">AEGIS</span>
+              <span className="text-[15px] font-black tracking-widest text-white uppercase">AEGIS</span>
             </div>
 
-            <h2 className="text-4xl font-black text-white mb-2 uppercase tracking-[0.1em]">Log In</h2>
+            <h2 className="text-4xl font-black text-white mb-2 uppercase tracking-widest">Log In</h2>
             <p className="text-[#A0A0A0] mb-5 text-[10px] font-black uppercase tracking-[0.2em]">Welcome back.</p>
             
             {error && (
@@ -92,7 +92,7 @@ const Login = () => {
                   type="email" 
                   placeholder="user@example.com"
                   required
-                  className="w-full bg-[#1A1A1A]/60 border border-[#333333] px-4 py-4 text-white focus:border-[#b5172c] outline-none text-sm tracking-[0.1em] transition-all"
+                  className="w-full bg-[#1A1A1A]/60 border border-[#333333] px-4 py-4 text-white focus:border-[#b5172c] outline-none text-sm tracking-widest transition-all"
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </div>
@@ -102,7 +102,7 @@ const Login = () => {
                 <input 
                   type="password" 
                   required
-                  className="w-full bg-[#1A1A1A]/60 border border-[#333333] px-4 py-4 text-white focus:border-[#b5172c] outline-none text-sm tracking-[0.1em] transition-all"
+                  className="w-full bg-[#1A1A1A]/60 border border-[#333333] px-4 py-4 text-white focus:border-[#b5172c] outline-none text-sm tracking-widest transition-all"
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </div>
@@ -130,8 +130,8 @@ const Login = () => {
       {stage === 'processing' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px]">
           {/* HUD Elements from your App.css */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#b5172c]/5 via-transparent to-transparent pointer-events-none" />
-          <div className="absolute inset-0 border-[1px] border-[#b5172c]/10 pointer-events-none" />
+          <div className="absolute inset-0 bg-linear-to-b from-[#b5172c]/5 via-transparent to-transparent pointer-events-none" />
+          <div className="absolute inset-0 border border-[#b5172c]/10 pointer-events-none" />
           
           <div className="relative z-10 flex flex-col items-center justify-center">
             <div className="mb-12 transform scale-110">

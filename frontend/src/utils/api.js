@@ -145,3 +145,59 @@ export async function moveFolder(folderId, targetParentFolderId) {
   }
   return res.json();
 }
+
+
+/**
+ * Updates a file to be public and stores the link-secret hash.
+ */
+export async function makeFilePublic(folderFileId, hash) {
+  const res = await authFetch(`${API_BASE_URL}/share/make-file-public`, {
+    method: "POST",
+    body: JSON.stringify({ 
+      folder_file_id: folderFileId, 
+      hash: hash 
+    }),
+  });
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({}));
+    throw new Error(e.detail || "Failed to make file public");
+  }
+  return res.json();
+}
+
+/**
+ * Reverts a public file back to private.
+ */
+export async function makeFilePrivate(folderFileId) {
+  const res = await authFetch(`${API_BASE_URL}/share/make-file-private`, {
+    method: "POST",
+    body: JSON.stringify({ 
+      folder_file_id: folderFileId,
+      hash: null // Hash is wiped on the backend for private files
+    }),
+  });
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({}));
+    throw new Error(e.detail || "Failed to make file private");
+  }
+  return res.json();
+}
+
+export async function getSharingOverview() {
+  const res = await authFetch(`${API_BASE_URL}/share/me`);
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({}));
+    throw new Error(e.detail || "Failed to fetch sharing overview");
+  }
+  return res.json()
+}
+
+
+export async function getPublicFileData(folderFileId) {
+  const res = await authFetch(`${API_BASE_URL}/share/public/download/${folderFileId}`);
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({}));
+    throw new Error(error.detail || "Access denied or link expired.");
+  }
+  return res.json();
+}

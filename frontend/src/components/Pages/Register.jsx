@@ -93,7 +93,7 @@ const Register = () => {
                   <label className="text-[11px] font-black text-[#e0e0e0] uppercase tracking-[0.2em] ml-1">Email Address</label>
                   <input
                     type="email" required placeholder="operator@aegis.sys"
-                    className="w-full bg-[#1A1A1A]/60 border border-[#333333] px-4 py-4 text-white focus:border-[#b5172c] outline-none text-sm tracking-[0.1em] transition-all"
+                    className="w-full bg-[#1A1A1A]/60 border border-[#333333] px-4 py-4 text-white focus:border-[#b5172c] outline-none text-sm tracking-widest transition-all"
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   />
                 </div>
@@ -102,7 +102,7 @@ const Register = () => {
                   <label className="text-[11px] font-black text-[#e0e0e0] uppercase tracking-[0.2em] ml-1">UserName</label>
                   <input
                     type="text" required placeholder="username"
-                    className="w-full bg-[#1A1A1A]/60 border border-[#333333] px-4 py-4 text-white focus:border-[#b5172c] outline-none text-sm tracking-[0.1em] transition-all"
+                    className="w-full bg-[#1A1A1A]/60 border border-[#333333] px-4 py-4 text-white focus:border-[#b5172c] outline-none text-sm tracking-widest transition-all"
                     onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                   />
                 </div>
@@ -148,8 +148,8 @@ const Register = () => {
       {stage === 'processing' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-[2px]">
           {/* HUD Elements */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#b5172c]/5 via-transparent to-transparent pointer-events-none" />
-          <div className="absolute inset-0 border-[1px] border-[#b5172c]/10 pointer-events-none" />
+          <div className="absolute inset-0 bg-linear-to-b from-[#b5172c]/5 via-transparent to-transparent pointer-events-none" />
+          <div className="absolute inset-0 border border-[#b5172c]/10 pointer-events-none" />
 
           <div className="relative z-10 flex flex-col items-center justify-center w-full">
             <div className="mb-12 transform scale-110">
