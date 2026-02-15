@@ -46,13 +46,17 @@ export const AuthProvider = ({ children }) => {
     initAuth();
   }, []);
 
-  const login = async (userData, keys, derivedMasterKey) => {
+  const login = async (userData, keys, derivedMasterKey, folders) => {
     const startTime = Date.now();
 
     await saveToDB('user_data', userData);
     await saveToDB('rsa_public_key', keys.rsa_public_key);
     await saveToDB('rsa_encrypted_private_key', keys.rsa_encrypted_private_key);
     await saveToDB('master_key', masterKeyToBase64(derivedMasterKey));
+    if (folders) {
+      await saveToDB('root_folder', folders.root_folder);
+      await saveToDB('shared_folders', folders.shared_folders);
+    }
 
     setMasterKey(derivedMasterKey);
     setUser(userData);
@@ -77,7 +81,7 @@ export const AuthProvider = ({ children }) => {
     } catch (e) {
       console.error('Server logout failed');
     }
-    
+
     await clearDB();
     setUser(null);
     setMasterKey(null);
@@ -86,7 +90,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, user, masterKey, setMasterKey, login, logout, loading, processing , setProcessing }}>
+    <AuthContext.Provider value={{ isAuthenticated, user, masterKey, setMasterKey, login, logout, loading, processing, setProcessing }}>
       {!loading && children}
     </AuthContext.Provider>
   );

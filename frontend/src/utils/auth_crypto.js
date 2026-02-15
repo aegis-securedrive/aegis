@@ -1,7 +1,14 @@
 import forge from "node-forge";
 import { generateAndEncryptFolderKey } from "./folder_crypto";
 
-/* hash password and split the hash */
+/**
+ * Derives a Master Key and an Authentication Hash from a user's credentials using Argon2id.
+ * The resulting 64-byte hash is split into two 32-byte segments.
+ * * @async
+ * @param {string} email - The user's email address (used as the salt).
+ * @param {string} password - The user's plain-text password.
+ * @returns {Promise<{masterKey: string, authHash: string}>} An object containing the derived Master Key (bytes 0-31) and Auth Hash (bytes 32-63) as binary strings.
+ */
 export const hashPassword = async (email, password) => {
     const argon2 = window.argon2;
     const salt = String(email);
@@ -24,7 +31,10 @@ export const hashPassword = async (email, password) => {
     };
 };
 
-/* Generate RSA key pair */
+/**
+ * Generates a high-entropy RSA-4096 key pair for identity and file sharing.
+ * * @returns {Promise<{publicKey: string, privateKey: string}>} A promise resolving to PEM-formatted public and private keys.
+ */
 const generateKeyPair = () => {
     return new Promise((resolve, reject) => {
         forge.pki.rsa.generateKeyPair({ bits: 4096, workers: -1 }, (err, keypair) => {
@@ -37,7 +47,13 @@ const generateKeyPair = () => {
     });
 };
 
-/* Encrypt PrivateKey with master key */
+/**
+ * Encrypts the generated RSA Private Key using the derived Master Key.
+ * Employs AES-GCM for authenticated encryption.
+ * * @param {string} privateKey - The PEM-formatted RSA private key.
+ * @param {string} masterKey - The 32-byte binary string derived from the password.
+ * @returns {{encryptedPrivateKey: string, iv: string, tag: string}} Base64 encoded ciphertext, IV, and authentication tag.
+ */
 const encryptPrivateKey = (privateKey, masterKey) => {
     const iv = forge.random.getBytesSync(12);
     const cipher = forge.cipher.createCipher('AES-GCM', masterKey);
@@ -53,9 +69,14 @@ const encryptPrivateKey = (privateKey, masterKey) => {
     };
 };
 
-
-
-/* Everything put together */
+/**
+ * Orchestrates the full cryptographic registration sequence.
+ * This includes key derivation, RSA generation, and recursive key encryption.
+ * * @async
+ * @param {string} email - User's email.
+ * @param {string} password - User's password.
+ * @returns {Promise<Object>} The complete registration payload ready for the backend.
+ */
 export const initiateRegistration = async (email, password) => {
     const { masterKey, authHash } = await hashPassword(email, password);
 

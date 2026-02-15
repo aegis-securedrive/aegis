@@ -55,26 +55,12 @@ class Rename(BaseModel):
     new_name: str
 
 
-class RenameResult(BaseModel):
-    folder_file_id: UUID
-    new_name: str
-    old_name: str
-    updated_at: datetime
-
-
 # File Download
 class download_response(BaseModel):
     download_url: str
     encrypted_file_key: str
     file_name: str
     encrypted_folder_key: Optional[str] = None
-
-# File Deletion
-class DeleteResult(BaseModel):
-    folder_file_id: UUID
-    file_id: UUID
-    remaining_ref: int
-    message: str
 
 
 # File Move
@@ -83,9 +69,16 @@ class Move(BaseModel):
     target_folder_id: UUID
 
 
-class MoveResult(BaseModel):
+class FolderFileRead(BaseModel):
+    id: UUID
     folder_file_id: UUID
-    src_folder_id: UUID
-    dest_folder_id: UUID
-    file_name: str
-    moved_at: datetime
+    name: str # file_name
+    size: int # file_size
+    created_at: datetime
+    type: str = "file"
+    encrypted_folder_key: str # encrypted_file_key
+    public: bool = False
+
+    class Config:
+        from_attributes = True
+

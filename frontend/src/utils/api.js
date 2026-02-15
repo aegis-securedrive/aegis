@@ -15,14 +15,14 @@ export async function authFetch(url, options = {}) {
 }
 
 export async function getFoldersMe() {
-  const res = await authFetch(`${API_BASE_URL}/folders/me`);
+  const res = await authFetch(`${API_BASE_URL}/folders/all`);
   if (!res.ok) throw new Error("Failed to fetch folders");
   return res.json();
 }
 
-export async function getFolderFiles(folderId) {
-  const res = await authFetch(`${API_BASE_URL}/folders/${folderId}/files`);
-  if (!res.ok) throw new Error("Failed to fetch folder files");
+export async function getFolderContents(folderId) {
+  const res = await authFetch(`${API_BASE_URL}/folders/${folderId}`);
+  if (!res.ok) throw new Error("Failed to fetch folder contents");
   return res.json();
 }
 
@@ -60,7 +60,7 @@ export async function downloadMeta(folderFileId) {
 }
 
 export async function renameFile(folderFileId, newName) {
-  const res = await authFetch(`${API_BASE_URL}/files/folder_files/${folderFileId}/rename`, {
+  const res = await authFetch(`${API_BASE_URL}/files/${folderFileId}/rename`, {
     method: "PATCH",
     body: JSON.stringify({ new_name: newName })
   });
@@ -72,7 +72,7 @@ export async function renameFile(folderFileId, newName) {
 }
 
 export async function deleteFile(folderFileId) {
-  const res = await authFetch(`${API_BASE_URL}/files/folder_files/${folderFileId}`, {
+  const res = await authFetch(`${API_BASE_URL}/files/${folderFileId}`, {
     method: "DELETE",
   });
   if (!res.ok) {
@@ -83,7 +83,7 @@ export async function deleteFile(folderFileId) {
 }
 
 export async function moveFile(folderFileId, targetFolderId, newEncryptedKey) {
-  const res = await authFetch(`${API_BASE_URL}/files/folder_files/${folderFileId}/move`, {
+  const res = await authFetch(`${API_BASE_URL}/files/${folderFileId}/move`, {
     method: "PATCH",
     body: JSON.stringify({
       target_folder_id: targetFolderId,
@@ -153,9 +153,9 @@ export async function moveFolder(folderId, targetParentFolderId) {
 export async function makeFilePublic(folderFileId, hash) {
   const res = await authFetch(`${API_BASE_URL}/share/make-file-public`, {
     method: "POST",
-    body: JSON.stringify({ 
-      folder_file_id: folderFileId, 
-      hash: hash 
+    body: JSON.stringify({
+      folder_file_id: folderFileId,
+      hash: hash
     }),
   });
   if (!res.ok) {
@@ -171,7 +171,7 @@ export async function makeFilePublic(folderFileId, hash) {
 export async function makeFilePrivate(folderFileId) {
   const res = await authFetch(`${API_BASE_URL}/share/make-file-private`, {
     method: "POST",
-    body: JSON.stringify({ 
+    body: JSON.stringify({
       folder_file_id: folderFileId,
       hash: null // Hash is wiped on the backend for private files
     }),

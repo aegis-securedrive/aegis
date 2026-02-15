@@ -49,13 +49,6 @@ def get_download_url(s3_key: str, filename: str):
 def delete_object(s3_key: str):
     try:
         response = s3_client.delete_object(Bucket=settings.S3_BUCKET_NAME, Key=s3_key)
-        status_code = response.get("ResponseMetadata", {}).get("HTTPStatusCode")
-
-        if status_code == 204:
-            print(f"Successfully deleted S3 object: {s3_key}")
-        else:
-            print(f"Unexpected status code {status_code} for delete: {s3_key}")
-
         return response
 
     except s3_client.exceptions.NoSuchKey:

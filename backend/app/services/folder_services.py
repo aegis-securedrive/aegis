@@ -1,150 +1,303 @@
 from sqlalchemy.orm import Session
-from app.models import User, Folder, UserFolder, File
-from app.schemas.folder_schemas import FolderBase, UserFolderBase
-from uuid import UUID
+from app.models import User, Folder, UserFolder, File, Share, FolderFile
+from app.schemas.folder_schemas import FolderContents, UserFolderRead
+from app.schemas.file_schemas import FolderFileRead
+from app.utils.folder_utils import generate_ltree_path
+from uuid import UUID, uuid4
 from sqlalchemy_utils import Ltree
-from sqlalchemy import select, exists
+from sqlalchemy import select, exists, text
 from fastapi import HTTPException, status
-from app.models import FolderFile, Share
-
-
-
-def create_folder(db: Session, folder_data: FolderBase, creator_id: UUID):
-    db_folder = Folder(
-        name=folder_data.name, created_by=creator_id, path=Ltree(folder_data.path),
-    )
-    db.add(db_folder)
-    db.flush()
-    return db_folder
-
-
-def create_user_folder(db: Session, user_folder_data: UserFolderBase):
-    db_user_folder = UserFolder(
-        folder_id=user_folder_data.folder_id,
-        user_id=user_folder_data.user_id,
-        encrypted_folder_key=user_folder_data.encrypted_folder_key,
-        parent_id=user_folder_data.parent_id,
-        public=user_folder_data.public,
-        readonly=user_folder_data.readonly,
-    )
-
-    db.add(db_user_folder)
-    db.flush()
-    return db_user_folder
+from typing import Optional
 
 
 def verify_folder_access(db: Session, user_id: UUID, folder_id: UUID):
-    target_folder = db.query(Folder).filter(Folder.id == folder_id).first()
-    if not target_folder:
+    folder = db.query(Folder).filter(Folder.id == folder_id).first()
+    if not folder:
         raise HTTPException(status_code=404, detail="Folder not found")
-    
-    has_access = db.query(
-        exists().where(
+
+    has_access = (
+        db.query(UserFolder)
+        .join(Folder, Folder.id == UserFolder.folder_id)
+        .filter(
             UserFolder.user_id == user_id,
-            Folder.id == UserFolder.folder_id,
-            Folder.path.ancestor_of(target_folder.path)
+            Folder.path.ancestor_of(folder.path),
         )
-    ).scalar()
+        .first()
+    )
 
     if not has_access:
-        raise HTTPException(
-            status_code=404,
-            detail="Folder not Found"
+        raise HTTPException(status_code=404, detail="Folder not Found")
+
+    user_folder = (
+        db.query(UserFolder)
+        .filter(
+            UserFolder.user_id == user_id,
+            UserFolder.folder_id == folder_id,
         )
-        
-    return target_folder
+        .first()
+    )
+
+    return folder, user_folder
 
 
-def rename_folder(db:Session , user_id:UUID, folder_id: UUID, new_name: str):
-    user_folder= db.query(UserFolder).filter(UserFolder.user_id == user_id, UserFolder.folder_id == folder_id, UserFolder.readonly==False).first()
+def create_folder(
+    db: Session,
+    folder_name: str,
+    user_id: UUID,
+    parent_folder: Folder,
+):
+    if parent_folder:
+        parent_path = parent_folder.path
+    else:
+        parent_path = ""
 
-    if not user_folder:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,detail="No write access to this folder")
+    new_id = uuid4()
 
-    folder= db.query(Folder).filter(Folder.id==folder_id).first()
-    if not folder:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folder not found")
+    if parent_path:
+        path_str = generate_ltree_path(str(new_id), str(parent_path))
+        path = Ltree(path_str)
+    else:
+        path = Ltree(folder_name)
 
-    folder.name=new_name
+    new_folder = Folder(
+        id=new_id,
+        name=folder_name,
+        created_by=user_id,
+        path=path,
+    )
+
+    db.add(new_folder)
+    db.flush()
+
+    return new_folder
+
+
+def create_user_folder(
+    db: Session,
+    folder_id: UUID,
+    user_id: UUID,
+    encrypted_folder_key: str,
+    readonly: bool,
+    public: bool,
+    parent_folder_id: Optional[UUID] = None,
+):
+    new_user_folder = UserFolder(
+        folder_id=folder_id,
+        user_id=user_id,
+        parent_id=parent_folder_id if parent_folder_id else None,
+        encrypted_folder_key=encrypted_folder_key,
+        readonly=readonly,
+        public=public,
+    )
+
+    db.add(new_user_folder)
+    db.flush()
+
+    return new_user_folder
+
+
+def create_new_folder(
+    db,
+    folder_name,
+    user_id,
+    encrypted_key,
+    parent_folder_id=None,
+    readonly=False,
+    is_public=False,
+):
+    parent_folder = None
+    if parent_folder_id:
+        parent_folder, _ = verify_folder_access(db, user_id, parent_folder_id)
+    folder = create_folder(
+        db, folder_name, user_id, parent_folder if parent_folder else None
+    )
+
+    user_folder = create_user_folder(
+        db=db,
+        folder_id=folder.id,
+        user_id=user_id,
+        encrypted_folder_key=encrypted_key,
+        readonly=readonly,
+        public=is_public,
+        parent_folder_id=parent_folder.id if parent_folder else None,
+    )
+
+    return folder, user_folder
+
+
+def get_user_root_folders(db: Session, user_id: UUID):
+    return (
+        db.query(UserFolder)
+        .filter(UserFolder.user_id == user_id, UserFolder.parent_id == None)
+        .all()
+    )
+
+
+def get_login_root_folder(db: Session, user_id: UUID):
+    return (
+        db.query(UserFolder)
+        .join(Folder, Folder.id == UserFolder.folder_id)
+        .filter(
+            UserFolder.user_id == user_id,
+            UserFolder.parent_id == None,
+            Folder.name == "root",
+        )
+        .first()
+    )
+
+
+def get_shared_folders_for_login(db: Session, user_id: UUID):
+    shares = (
+        db.query(Share)
+        .filter(Share.to_user_id == user_id, Share.folder_id != None)
+        .all()
+    )
+
+    shared_folders = []
+    for share in shares:
+        folder = db.query(Folder).filter(Folder.id == share.folder_id).first()
+        if folder:
+            shared_folders.append(
+                UserFolderRead(
+                    id=uuid4(),
+                    folder_id=folder.id,
+                    user_id=user_id,
+                    encrypted_folder_key=share.wrapped_key,
+                    parent_id=None,
+                    public=False,
+                    readonly=share.readonly,
+                    name=folder.name,
+                    created_at=share.shared_at,
+                    path=str(folder.path),
+                )
+            )
+    return shared_folders
+
+
+def get_all_folders(db: Session, user_id: UUID):
+    return db.query(UserFolder).filter(UserFolder.user_id == user_id).all()
+
+
+def get_folder_contents(db: Session, folder_id: UUID, user_id: UUID):
+    folder, current_user_folder = verify_folder_access(db, user_id, folder_id)
+
+    subfolders_list = []
+    if current_user_folder:
+        subfolders_data = (
+            db.query(UserFolder, Folder)
+            .join(Folder, Folder.id == UserFolder.folder_id)
+            .filter(
+                UserFolder.user_id == user_id,
+                UserFolder.parent_id == folder_id,
+            )
+            .all()
+        )
+        for uf, f in subfolders_data:
+            subfolders_list.append(
+                UserFolderRead(
+                    id=uf.id,
+                    folder_id=uf.folder_id,
+                    user_id=uf.user_id,
+                    encrypted_folder_key=uf.encrypted_folder_key,
+                    parent_id=uf.parent_id,
+                    public=uf.public,
+                    readonly=uf.readonly,
+                    name=f.name,
+                    created_at=uf.created_at,
+                    path=str(f.path),
+                )
+            )
+
+    files_data = folder.files
+    files_list = []
+    for f in files_data:
+        files_list.append(
+            FolderFileRead(
+                id=f.id,
+                folder_file_id=f.id,
+                name=f.file_name,
+                size=f.file_meta.file_size if f.file_meta else 0,
+                created_at=f.created_at,
+                encrypted_folder_key=f.encrypted_file_key,
+                public=f.public,
+            )
+        )
+
+    return FolderContents(folders=subfolders_list, files=files_list)
+
+
+def rename_folder(db: Session, user_id: UUID, folder_id: UUID, new_name: str):
+    folder, _ = verify_folder_access(db, user_id, folder_id)
+    folder.name = new_name
     db.add(folder)
-    db.commit()
     db.flush()
     return folder
 
 
 def delete_folder(db: Session, user_id: UUID, folder_id: UUID):
-    target_folder= db.query(Folder).filter(Folder.id==folder_id).first()
-    if not target_folder:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folder not found")
+    folder, _ = verify_folder_access(db, user_id, folder_id)
+    db.delete(folder)
 
-    root_user_folder= db.query(UserFolder).filter(UserFolder.user_id==user_id, UserFolder.folder_id==folder_id, UserFolder.readonly==False).first()
-    if not root_user_folder:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,detail="No write access to this folder")
 
-    # 1. Identify all folders to delete 
-    all_folders = db.query(Folder).filter(
-        (Folder.id == folder_id) | (Folder.path.descendant_of(target_folder.path))
-    ).all()
-    all_folder_ids = [f.id for f in all_folders]
+def move_folder(
+    db: Session, user_id: UUID, folder_id: UUID, target_parent_folder_id: UUID
+):
+    folder, user_folder = verify_folder_access(db, user_id, folder_id)
+    if not user_folder.parent_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot move root folders",
+        )
 
-    # 2. Identify all files in these folders 
-    all_files = db.query(FolderFile.id).filter(FolderFile.folder_id.in_(all_folder_ids)).all()
-    all_file_ids = [f.id for f in all_files]
+    parent_folder, parent_user_folder = verify_folder_access(
+        db, user_id, target_parent_folder_id
+    )
 
-    # 3. Delete Shares associated with these Folders OR Files
-    db.query(Share).filter(Share.folder_id.in_(all_folder_ids)).delete(synchronize_session=False)
-    if all_file_ids:
-        db.query(Share).filter(Share.file_id.in_(all_file_ids)).delete(synchronize_session=False)
+    if folder.id == parent_folder.id:
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot move folder into itself",
+        )
 
-    # 4. Delete all Files (FolderFile) in these folders
-    db.query(FolderFile).filter(FolderFile.folder_id.in_(all_folder_ids)).delete(synchronize_session=False)
+    if user_folder.parent_id == parent_folder.id:
+        raise HTTPException(
+            status_code=400,
+            detail="Folder already in this location",
+        )
 
-    # 5. Delete all UserFolder associations for these folders
-    db.query(UserFolder).filter(UserFolder.folder_id.in_(all_folder_ids)).delete(synchronize_session=False)
+    new_parent_path = parent_folder.path
+    old_path = folder.path
 
-    # 6. Delete the Folders themselves
-    db.query(Folder).filter(Folder.id.in_(all_folder_ids)).delete(synchronize_session=False)
+    if parent_folder.path.descendant_of(old_path):
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot move folder into its own child",
+        )
 
-    db.commit()
+    new_path = generate_ltree_path(str(folder.id), new_parent_path)
+
+    db.execute(
+    text("""
+        UPDATE folders
+        SET path =
+            CASE
+                WHEN path = CAST(:old_prefix AS ltree)
+                THEN CAST(:new_prefix AS ltree)
+                ELSE
+                    CAST(:new_prefix AS ltree) ||
+                    subpath(path, nlevel(CAST(:old_prefix AS ltree)))
+            END
+        WHERE path <@ CAST(:old_prefix AS ltree)
+    """),
+    {
+        "new_prefix": str(new_path),
+        "old_prefix": str(old_path),
+    },
+)
+
+
+    user_folder.parent_id = parent_folder.id
+    db.add(user_folder)
     db.flush()
-    return True
 
-
-def move_folder(db:Session , user_id:UUID, folder_id:UUID, target_parent_id:UUID):
-  
-    source_folder=db.query(Folder).filter(Folder.id==folder_id).first()
-    source_user_folder= db.query(UserFolder).filter(UserFolder.user_id==user_id, UserFolder.folder_id==folder_id, UserFolder.readonly==False).first()
-    if not source_user_folder or not source_folder:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,detail="Source folder not found or access denied")
-
-
-    target_folder=db.query(Folder).filter(Folder.id==target_parent_id).first()
-    target_user_folder= db.query(UserFolder).filter(UserFolder.user_id==user_id, UserFolder.folder_id==target_parent_id, UserFolder.readonly==False).first()
-    if not target_user_folder or not target_folder:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,detail="Destination folder not found or access denied")
-
-
-    if target_folder.path.descendant_of(source_folder.path):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,detail="Cannot move folder into its own subfolder")
-
-    source_user_folder.parent_id=target_user_folder.id
-    old_path= source_folder.path
-    new_path_prefix=f"{target_folder.path}.{str(source_folder.id).replace('-','_')}"
-
-    descendants= db.query(Folder).filter(Folder.path.descendant_of(old_path)).all()
-    for folder in descendants:
-        curr_path_str=str(folder.path)
-        old_path_str= str(old_path)
-
-        if curr_path_str==old_path_str:
-            suffix= ""
-        else:
-            suffix=curr_path_str[len(old_path_str):]
-        
-        folder.path=Ltree(new_path_prefix + suffix)
-
-    db.add_all(descendants)
-    db.add(source_user_folder)
-    db.commit()
-    db.flush()
-    return source_folder
+    return folder

@@ -38,3 +38,4 @@ websockets==15.0.1
 passlib[argon2]
 PyJWT
 fastapi-mail
+apscheduler
