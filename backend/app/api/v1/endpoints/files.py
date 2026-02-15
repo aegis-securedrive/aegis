@@ -1,4 +1,4 @@
-from fastapi import Depends, APIRouter, HTTPException, status
+from fastapi import Depends, APIRouter, HTTPException, status, BackgroundTasks
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.schemas import file_schemas
@@ -18,7 +18,7 @@ async def upload_file(
     db: Session = Depends(get_db),
     user_id: str = Depends(get_current_user),
 ):
-    folder_access = folder_services.verify_folder_access(db, user_id, payload.folder_id)
+    folder_services.verify_folder_access(db, user_id, payload.folder_id)
     response = await file_services.initiate_upload(db, payload)
     if not response["exists"]:
         response["presigned_urls"] = s3_utils.generate_presigned_urls(
@@ -51,26 +51,17 @@ async def download_file(
     if not file_entry:
         raise HTTPException(status_code=404, detail="File not found")
     url = s3_utils.get_download_url(file_entry.s3_key, folder_file.file_name)
-    user_folder = (
-        db.query(UserFolder)
-        .filter(
-            UserFolder.user_id == user_id,
-            UserFolder.folder_id == folder_file.folder_id,
-        )
-        .first()
-    )
+    _, user_folder = folder_services.verify_folder_access(db, user_id, folder_file.folder_id)
     return {
         "download_url": url,
         "file_name": folder_file.file_name,
         "encrypted_file_key": folder_file.encrypted_file_key,
-        "encrypted_folder_key": user_folder.encrypted_folder_key if user_folder else None,
+        "encrypted_folder_key": user_folder.encrypted_folder_key,
     }
 
 
-@router.patch(
-    "/folder_files/{folder_file_id}/rename", response_model=file_schemas.RenameResult
-)
-async def rename_file_in_folder(
+@router.patch("/{folder_file_id}/rename")
+async def rename_file(
     folder_file_id: uuid.UUID,
     payload: file_schemas.Rename,
     db: Session = Depends(get_db),
@@ -82,38 +73,37 @@ async def rename_file_in_folder(
         folder_file_id=folder_file_id,
         new_name=payload.new_name,
     )
+    db.commit()
     return result
 
 
-@router.delete(
-    "/folder_files/{folder_file_id}", response_model=file_schemas.DeleteResult
-)
+@router.delete("/{folder_file_id}")
 async def delete_file(
     folder_file_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     user_id: str = Depends(get_current_user),
 ):
-
-    result = file_services.delete_file(
-        folder_file_id=folder_file_id, db=db, user_id=user_id
+    file_services.delete_file(
+        folder_file_id=folder_file_id,
+        db=db,
+        user_id=user_id,
+        background_tasks=background_tasks,
     )
-    return result
 
 
-@router.patch(
-    "/folder_files/{folder_file_id}/move", response_model=file_schemas.MoveResult
-)
+@router.patch("/{folder_file_id}/move")
 async def move_file(
     folder_file_id: uuid.UUID,
     payload: file_schemas.Move,
     db: Session = Depends(get_db),
     user_id: str = Depends(get_current_user),
 ):
-    result = file_services.move_file(
+    file_services.move_file(
         folder_file_id=folder_file_id,
         dest_folder_id=payload.target_folder_id,
         new_key=payload.new_encrypted_file_key,
         db=db,
         user_id=user_id,
     )
-    return result
+    db.commit()
