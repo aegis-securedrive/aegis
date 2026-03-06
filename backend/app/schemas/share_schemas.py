@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, EmailStr
 from uuid import UUID
 from typing import Optional, List
 from datetime import datetime
@@ -14,6 +14,8 @@ class SharedItem(BaseModel):
     created_at: datetime
     is_public: bool = False
     wrapped_key: Optional[str] = None
+    folder_id: Optional[UUID] = None
+    encrypted_folder_key: Optional[str] = None
     owner_username: Optional[str] = None
     model_config = ConfigDict(from_attributes=True)
 
@@ -21,3 +23,7 @@ class SharingOverview(BaseModel):
     public_assets: List[SharedItem]
     received_assets: List[SharedItem]
     sent_assets: List[SharedItem]
+
+class PrivateFileShareRequest(BaseModel):
+    folder_file_id: UUID
+    emails: List[EmailStr]

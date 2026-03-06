@@ -201,3 +201,57 @@ export async function getPublicFileData(folderFileId) {
   }
   return res.json();
 }
+
+// utils/api.js
+
+export async function initiatePrivateShare(folderFileId, emails) {
+  const res = await authFetch(`${API_BASE_URL}/share/private/start`, {
+    method: 'POST',
+    body: JSON.stringify({ folder_file_id: folderFileId, emails }),
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({}));
+    throw new Error(error.detail || "Failed to initiate share.");
+  }
+  return res.json();
+}
+
+export async function confirmPrivateShare(payload) {
+  const res = await authFetch(`${API_BASE_URL}/share/private/confirm`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({}));
+    throw new Error(error.detail || "Failed to confirm share.");
+  }
+  return res.json();
+}
+
+export async function getPrivateShareDownload(fileId) {
+  // Assuming you have an endpoint that returns the S3 url and the wrapped_key for the receiver
+  const res = await authFetch(`${API_BASE_URL}/share/private/download/${fileId}`);
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({}));
+    throw new Error(error.detail || "Access denied or link expired.");
+  }
+  return res.json();
+}
+
+export async function getFileShares(fileId) {
+  const res = await authFetch(`${API_BASE_URL}/share/private/manage/${fileId}`);
+  if (!res.ok) throw new Error("Failed to load share data");
+  return res.json();
+}
+
+export async function revokeSingleShare(shareId) {
+  const res = await authFetch(`${API_BASE_URL}/share/private/revoke/${shareId}`, { method: 'DELETE' });
+  if (!res.ok) throw new Error("Failed to revoke share");
+  return res.json();
+}
+
+export async function revokeAllShares(fileId) {
+  const res = await authFetch(`${API_BASE_URL}/share/private/revoke-all/${fileId}`, { method: 'DELETE' });
+  if (!res.ok) throw new Error("Failed to revoke shares");
+  return res.json();
+}

@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="margin: 0; padding: 0; background-color: #1E1E1E; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;">
+    <table border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 600px; margin: 20px auto; background-color: #1E1E1E; border: 1px solid #757780; border-radius: 12px; overflow: hidden;">
+        <tr>
+            <td style="padding: 30px 40px; background-color: #710F1C;">
+                <table border="0" cellpadding="0" cellspacing="0">
+                    <tr>
+                        <td style="vertical-align: middle; padding-right: 15px;">
+                            <img src="cid:aegislogo.png" alt="Aegis Logo" width="50" style="display: block; border: 0;">
+                        </td>
+                        <td style="vertical-align: middle;">
+                            <h1 style="color: #E0E0E0; margin: 0; font-size: 26px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase; line-height: 1;">Aegis</h1>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+
+        <tr>
+            <td style="padding: 40px; color: #E0E0E0;">
+                <h2 style="font-size: 24px; margin-bottom: 20px;">Resource <span style="color: #B5172C;">Shared</span></h2>
+                
+                <p style="color: #E0E0E0; line-height: 1.6; font-size: 16px;">
+                    Operator <strong>{{ sender_name }}</strong> has authorized your access to a secure resource.
+                </p>
+
+                <div style="background-color: #111111; border-left: 4px solid #B5172C; padding: 20px; margin: 30px 0;">
+                    <p style="margin: 0; color: #757780; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; font-weight: bold;">Resource Name</p>
+                    <p style="margin: 10px 0 0 0; color: #E0E0E0; font-family: monospace; font-size: 18px;">{{ file_name }}</p>
+                </div>
+
+                <p style="color: #757780; line-height: 1.6; font-size: 14px;">
+                    This resource is protected by Aegis Zero-Knowledge encryption. You can unlock and download it from your shared vault.
+                </p>
+
+                <table border="0" cellpadding="0" cellspacing="0" style="margin-top: 30px;">
+                    <tr>
+                        <td align="center" bgcolor="#B5172C" style="border-radius: 4px;">
+                            <a href="https://your-aegis-app.com/dashboard/shared" target="_blank" style="padding: 12px 25px; color: #ffffff; font-size: 14px; font-weight: bold; text-decoration: none; display: inline-block; text-transform: uppercase; letter-spacing: 1px;">Access Vault</a>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+
+        <tr>
+            <td style="padding: 20px 40px; background-color: #1E1E1E; border-top: 1px solid #757780; text-align: center;">
+                <p style="color: #757780; font-size: 12px; margin: 0;">
+                    &copy; Team Aegis<br>
+                    You received this notification due to a secure file sharing event on your account.
+                </p>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
