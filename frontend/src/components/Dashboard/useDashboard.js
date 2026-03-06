@@ -266,7 +266,7 @@ export const useDashboard = (currentVault) => {
 
       setFiles(prevFiles => prevFiles.map(f => 
         (f.folder_file_id || f.folder_id || f.id) === (itemObj.folder_file_id || itemObj.folder_id || itemObj.id) 
-          ? { ...f, public: true, public_hash: isFile ? "pending" : null, public_folder_key: !isFile ? "pending" : null } 
+          ? { ...f, public: true, public_encrypted_key_hash: isFile ? "pending" : null, public_folder_key: !isFile ? "pending" : null } 
           : f
       ));
 
@@ -290,7 +290,7 @@ export const useDashboard = (currentVault) => {
 
       setFiles(prevFiles => prevFiles.map(f => 
         (f.folder_file_id || f.folder_id || f.id) === itemId 
-          ? { ...f, public: false, public_folder_key: null, public_hash: null } 
+          ? { ...f, public: false, public_folder_key: null, public_encrypted_key_hash: null } 
           : f
       ));
 
