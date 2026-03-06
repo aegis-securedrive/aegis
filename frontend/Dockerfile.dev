@@ -1,17 +1,14 @@
-# Use Node for development
+# frontend/Dockerfile.dev
 FROM node:20-alpine
 
 WORKDIR /app
 
-# Install dependencies
 COPY package*.json ./
 RUN npm install
 
-# Copy the rest of the code
 COPY . .
 
-# Expose Vite's default port
 EXPOSE 5173
 
-# Start the development server
-CMD ["npm", "run", "dev"]
+# ADDED --host so Vite works outside the container
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]

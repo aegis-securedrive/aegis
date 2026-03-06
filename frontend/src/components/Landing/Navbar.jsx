@@ -6,7 +6,7 @@ export default function Navbar() {
     <nav className="fixed top-0 w-full z-50 bg-[#1e1e1e]/80 backdrop-blur-xl border-b border-[#757780]/30 font-sans">
       <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
         <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate('/')}>
-          <img src="../public/aegis-block.png" alt="AEGIS Logo" className="w-10 h-10 object-contain" />
+          <img src="/aegis-block.png" alt="AEGIS Logo" className="w-10 h-10 object-contain" />
           <span className="text-xl font-black tracking-[0.2em] text-white uppercase">Aegis</span>
         </div>
         <div className="flex items-center gap-8">
