@@ -84,13 +84,11 @@ export const initiateRegistration = async (email, password) => {
 
     const encryptedPrivateKey = encryptPrivateKey(privateKey, masterKey);
     const rootFolderKey = generateAndEncryptFolderKey(masterKey);
-    const sharedFolderKey = generateAndEncryptFolderKey(masterKey);
 
     return {
         authHash: forge.util.encode64(authHash),
         rsa_public_key: publicKey,
         rsa_encrypted_private_key: encryptedPrivateKey,
         encrypted_root_folder_key: rootFolderKey,
-        encrypted_shared_folder_key: sharedFolderKey
     };
 };

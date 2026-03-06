@@ -36,11 +36,6 @@ def register(
         user_data.encrypted_root_folder_key
     )
 
-    create_new_folder(
-        db, "shared", new_user.id,
-        user_data.encrypted_shared_folder_key
-    )
-
     db.commit()
 
     background_tasks.add_task(send_welcome_email, user_data.email, user_data.username)
@@ -70,7 +65,6 @@ def login(login_data: LoginUser, response: Response, db: Session = Depends(get_d
     )
 
     root_folder = get_login_root_folder(db, user.id)
-    shared_folders = get_shared_folders_for_login(db, user.id)
     
     root_folder_data = None
     if root_folder:
@@ -95,7 +89,6 @@ def login(login_data: LoginUser, response: Response, db: Session = Depends(get_d
         },
         "folders": {
             "root_folder": root_folder_data,
-            "shared_folders": shared_folders
         }
     }
 
