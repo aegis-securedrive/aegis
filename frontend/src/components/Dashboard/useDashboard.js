@@ -1,0 +1,338 @@
+import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from "../context/AuthContext";
+import { getFoldersMe, getFolderContents, moveFile, renameFile, deleteFile, createFolder, renameFolder, moveFolder, deleteFolder, getSharingOverview, makeFilePrivate } from '../../utils/api';
+import { uploadFile, downloadFile } from '../../utils/fileTransfer';
+import { decryptKeyWithFolderKey, encryptKeyWithFolderKey } from '../../utils/file_crypto';
+import { decryptFolderKey, generateAndEncryptFolderKey } from '../../utils/folder_crypto';
+import { shareFilePublicly, downloadPrivateFile } from '../../utils/shareTransfer';
+import { revokeAllShares } from '../../utils/api';
+
+// --- HELPER: Read directly from IndexedDB ---
+const getFromAegisDB = (key) => {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open("AegisDB");
+    
+    request.onerror = () => reject("Failed to open AegisDB");
+    
+    request.onsuccess = (event) => {
+      const db = event.target.result;
+      if (!db.objectStoreNames.contains("session")) {
+        db.close(); // <--- ADD THIS
+        return resolve(null);
+      }
+      
+      const transaction = db.transaction(["session"], "readonly");
+      const store = transaction.objectStore("session");
+      const getReq = store.get(key);
+      
+      getReq.onsuccess = () => {
+        resolve(getReq.result);
+        db.close(); // <--- ADD THIS
+      };
+      
+      getReq.onerror = () => {
+        reject("Failed to read key from session store");
+        db.close(); // <--- ADD THIS
+      };
+    };
+  });
+};
+
+export const useDashboard = (currentVault) => {
+  const { user, logout, masterKey } = useAuth();
+  const navigate = useNavigate();
+
+  // States
+  const [stage, setStage] = useState('idle');
+  const [files, setFiles] = useState([]);
+  const [rootFolder, setRootFolder] = useState(null);
+  const [folderList, setFolderList] = useState([]);
+  const [sharedData, setSharedData] = useState({ public_assets: [], received_assets: [], sent_assets: [] });
+  const [uploading, setUploading] = useState(false);
+  const [downloadingId, setDownloadingId] = useState(null);
+  const [transferError, setTransferError] = useState('');
+  const [managingFile, setManagingFile] = useState(null);
+  
+  // UI States managed by hook for convenience
+  const [shareModel, setShareModel] = useState({ open: false, link: '', fileName: '' });
+  const [privateShareFile, setPrivateShareFile] = useState(null);
+
+  const fileInputRef = useRef(null);
+
+  // Caches
+  const folderListCache = useRef({ data: [], timestamp: 0 });
+  const folderContentCache = useRef({}); 
+  const CACHE_DURATION = 5 * 60 * 1000;
+
+  // --- DATA FETCHING ---
+  const refreshFiles = async () => {
+    if (currentVault === 'shared') {
+      try {
+        const data = await getSharingOverview();
+        setSharedData(data);
+      } catch (e) { setTransferError('Failed to refresh'); }
+      return;
+    }
+    try {
+      let targetId = currentVault === 'root' ? rootFolder?.folder_id : currentVault;
+      if (targetId) {
+        const contents = await getFolderContents(targetId);
+        const merged = [...contents.folders, ...contents.files].filter(f => f.folder_id !== targetId);
+        setFiles(merged);
+        folderContentCache.current[targetId] = { data: merged, timestamp: Date.now() };
+      }
+    } catch (e) { setTransferError(e?.message || 'Failed to refresh files'); }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const now = Date.now();
+        let list = [];
+        if (folderListCache.current.data.length > 0 && (now - folderListCache.current.timestamp < CACHE_DURATION)) {
+          list = folderListCache.current.data;
+        } else {
+          list = await getFoldersMe();
+          if (!cancelled) folderListCache.current = { data: list, timestamp: now };
+        }
+        if (cancelled) return;
+        setFolderList(list);
+        
+        const root = list.find((f) => f.parent_id == null);
+        if (root) setRootFolder(root);
+
+        if (currentVault === 'shared') {
+          setFiles([]);
+          const data = await getSharingOverview();
+          if (!cancelled) setSharedData(data);
+        } else {
+          const targetId = currentVault === 'root' ? root?.folder_id : currentVault;
+          if (targetId) {
+            const cachedContent = folderContentCache.current[targetId];
+            if (cachedContent && (now - cachedContent.timestamp < CACHE_DURATION)) {
+              if (!cancelled) setFiles(cachedContent.data);
+            } else {
+              const contents = await getFolderContents(targetId);
+              const merged = [...contents.folders, ...contents.files].filter(f => f.folder_id !== targetId);
+              folderContentCache.current[targetId] = { data: merged, timestamp: now };
+              if (!cancelled) setFiles(merged);
+            }
+          }
+        }
+      } catch (e) {
+        if (!cancelled) setTransferError('System synchronization failed.');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [currentVault, rootFolder?.folder_id]);
+
+  // --- FILE ACTIONS ---
+  const handleUploadClick = () => {
+    if (!masterKey || !rootFolder || uploading) return;
+    setTransferError('');
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !masterKey || !rootFolder) return;
+    e.target.value = '';
+
+    let targetId = rootFolder.folder_id;
+    let targetKey = rootFolder.encrypted_folder_key;
+
+    if (currentVault !== 'root' && currentVault !== 'shared') {
+      const folderObj = folderList.find(f => f.folder_id === currentVault);
+      if (folderObj) { targetId = folderObj.folder_id; targetKey = folderObj.encrypted_folder_key; }
+      else return setTransferError('Invalid folder');
+    } else if (currentVault === 'shared') {
+      return setTransferError('Cannot upload in shared folder');
+    }
+
+    setUploading(true);
+    setTransferError('');
+    try {
+      await uploadFile(file, { folderId: targetId, encryptedFolderKey: targetKey }, masterKey);
+      if (folderContentCache.current[targetId]) delete folderContentCache.current[targetId];
+      await refreshFiles();
+    } catch (err) { setTransferError(err?.message || 'Upload failed'); } 
+    finally { setUploading(false); }
+  };
+
+  const handleDownload = async (folderFileId) => {
+    if (!masterKey || downloadingId) return;
+    setDownloadingId(folderFileId);
+    setTransferError('');
+    try { await downloadFile(folderFileId, masterKey); } 
+    catch (err) { setTransferError(err?.message || 'Download failed'); } 
+    finally { setDownloadingId(null); }
+  };
+
+  const handleDelete = async (fileId) => {
+    if (!confirm("Confirm to Delete this file")) return;
+    try {
+      setFiles(files.filter(f => (f.folder_file_id || f.id) !== fileId));
+      await deleteFile(fileId);
+      await refreshFiles();
+    } catch (err) { setTransferError(err?.message || 'Deletion Failed'); await refreshFiles(); }
+  };
+
+  const handleRename = async (fileId, currentName) => {
+    const newName = prompt("Enter new name", currentName);
+    if (!newName) return;
+    try {
+      setFiles(files.map(f => (f.folder_file_id || f.id) === fileId ? { ...f, name: newName } : f));
+      await renameFile(fileId, newName);
+    } catch (err) { setTransferError(err?.message || 'Rename Failed'); await refreshFiles(); }
+  };
+
+  const handleMove = async (fileObj, targetFolderId) => {
+    if (!masterKey) return;
+    const targetFolder = folderList.find(f => f.folder_id === targetFolderId);
+    if (!targetFolder) return setTransferError("Target folder not found.");
+
+    try {
+      const sourceFolderKey = await decryptFolderKey(rootFolder.encrypted_folder_key, masterKey);
+      const rawFileKey = await decryptKeyWithFolderKey(fileObj.encrypted_folder_key, sourceFolderKey);
+      const targetFolderKey = await decryptKeyWithFolderKey(targetFolder.encrypted_folder_key, masterKey);
+      const newEncryptedKeyObj = await encryptKeyWithFolderKey(rawFileKey, targetFolderKey);
+      
+      await moveFile(fileObj.folder_file_id || fileObj.id, targetFolderId, JSON.stringify(newEncryptedKeyObj));
+      
+      setFiles(files.filter(f => (f.folder_file_id || f.id) !== (fileObj.folder_file_id || fileObj.id)));
+      if (folderContentCache.current[targetFolderId]) delete folderContentCache.current[targetFolderId];
+      alert("File moved successfully!");
+    } catch (err) { setTransferError(err?.message || 'Failed to move file'); }
+  };
+
+  // --- FOLDER ACTIONS ---
+  const handleCreateFolder = async () => {
+    if (!masterKey || !rootFolder) return;
+    const name = prompt("Enter Folder Name:");
+    if (!name) return;
+
+    try {
+      let parentFolderId = currentVault === 'root' ? rootFolder.folder_id : currentVault;
+      const keyData = generateAndEncryptFolderKey(masterKey);
+      const newFolder = await createFolder({ name, parent_folder_id: parentFolderId, encrypted_folder_key: JSON.stringify(keyData) });
+      
+      const updatedList = [...folderList, newFolder];
+      setFolderList(updatedList);
+      folderListCache.current = { data: updatedList, timestamp: Date.now() };
+      await refreshFiles();
+    } catch (err) { setTransferError(err?.message || 'Failed to create folder'); }
+  };
+
+  const handleFolderAction = async (action, folderObj) => {
+    const folderId = folderObj.folder_id;
+    try {
+      if (action === 'rename') {
+        const newName = prompt("Enter new name", folderObj.name);
+        if (newName) { await renameFolder(folderId, newName); await refreshFiles(); }
+      } else if (action === 'delete') {
+        if (confirm("Delete folder and all contents?")) { await deleteFolder(folderId); await refreshFiles(); }
+      } else if (action === 'move') {
+        const targetParentId = prompt("Enter Target Folder ID:");
+        if (targetParentId) { await moveFolder(folderId, targetParentId); await refreshFiles(); }
+      }
+    } catch (err) { setTransferError(err?.message || 'Folder action failed'); await refreshFiles(); }
+  };
+
+  // --- SHARE ACTIONS ---
+  const handleMakePublic = async (fileObj) => {
+    try {
+      let targetFolder = currentVault === 'root' ? rootFolder : folderList.find(f => f.folder_id === currentVault);
+      const link = await shareFilePublicly(fileObj, targetFolder, masterKey);
+      setShareModel({ open: true, link, fileName: fileObj.name });
+      await refreshFiles();
+    } catch (err) { setTransferError(err.message || "Sharing failed"); }
+  };
+
+  const handleRevokePublic = async (fileId) => {
+    try { await makeFilePrivate(fileId); await refreshFiles(); } 
+    catch (err) { setTransferError(err.message || "Revocation failed"); }
+  };
+
+  const handleRevokeAllPrivate = async (fileId) => {
+    if (!confirm("Are you sure you want to revoke access for ALL operators?")) return;
+    try {
+      await revokeAllShares(fileId);
+      await refreshFiles(); // Automatically updates the Shared Vault UI
+    } catch (err) {
+      setTransferError(err.message || "Failed to revoke all access.");
+    }
+  };
+
+  const handlePrivateDownload = async (fileId) => {
+    if (!masterKey || downloadingId) return;
+    
+    setDownloadingId(fileId);
+    setTransferError('');
+
+    try {
+      // 1. Fetch the RSA private key directly from IndexedDB
+      let rawRsaKey = await getFromAegisDB('rsa_encrypted_private_key');
+
+      // Fallback in case indexedDB failed but it is loaded in context
+      if (!rawRsaKey && user?.rsa_encrypted_private_key) {
+        rawRsaKey = user.rsa_encrypted_private_key;
+      }
+
+      if (!rawRsaKey) {
+        throw new Error("RSA Private Key is missing from local storage. Please re-authenticate.");
+      }
+
+      // 2. ROBUST UNWRAPPING: Handle double or triple stringified JSON
+      let parsedRsaKey = rawRsaKey;
+      let parseAttempts = 0;
+      
+      // Keep parsing as long as it's a string, up to 3 times
+      while (typeof parsedRsaKey === 'string' && parseAttempts < 3) {
+        try {
+          parsedRsaKey = JSON.parse(parsedRsaKey);
+          parseAttempts++;
+        } catch (e) {
+          break; // Stop if it's a normal string that can't be parsed
+        }
+      }
+
+      // Quick sanity check to ensure it successfully became an object
+      if (!parsedRsaKey || !parsedRsaKey.iv || !parsedRsaKey.encryptedPrivateKey) {
+        console.error("Parsed RSA Key Result:", parsedRsaKey);
+        throw new Error("Failed to parse RSA key properties from storage.");
+      }
+
+      // 3. Execute the Zero-Knowledge Download Pipeline
+      // Pass the fully parsed object instead of the string!
+      await downloadPrivateFile(fileId, masterKey, parsedRsaKey);
+      
+    } catch (err) {
+      console.error("Private download error: ", err);
+      setTransferError(err?.message || 'Private download failed.');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  // --- AUTH ACTIONS ---
+  const handleLogout = async () => {
+    if (stage === 'processing') return;
+    setStage('processing');
+    setTimeout(async () => {
+      try { await logout(); setStage('idle'); navigate('/'); } 
+      catch (error) { setStage('idle'); }
+    }, 3900);
+  };
+
+  return {
+    user, masterKey, stage, files, rootFolder, folderList, sharedData,
+    uploading, downloadingId, transferError, setTransferError,
+    shareModel, setShareModel, fileInputRef,
+    handleUploadClick, handleFileChange, handleDownload, handleDelete, handleRename, handleMove,
+    handlePrivateDownload,
+    privateShareFile, setPrivateShareFile, handleRevokeAllPrivate, managingFile, setManagingFile, refreshFiles,
+    handleCreateFolder, handleFolderAction, handleMakePublic, handleRevokePublic, handleLogout
+  };
+};

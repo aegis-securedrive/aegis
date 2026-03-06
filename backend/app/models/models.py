@@ -29,6 +29,8 @@ class User(Base):
     auth_hash: Mapped[str] = mapped_column(String, nullable=False)
     rsa_public_key: Mapped[str] = mapped_column(String, nullable=False)
     rsa_encrypted_private_key: Mapped[str] = mapped_column(String, nullable=False)
+    public_encrypted_folder_key: Mapped[Optional[str]] = mapped_column(String, nullable=True) # Public key (LinkKey wrapped)
+    public_hash: Mapped[Optional[str]] = mapped_column(String, index=True, nullable=True) # To lookup the URL
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     folders: Mapped[List["UserFolder"]] = relationship(
