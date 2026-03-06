@@ -7,7 +7,7 @@ const FileRow = ({
   activeMenu, setActiveMenu, 
   activeShareMenu, setActiveShareMenu, 
   handleMakePublic, handleRevokePublic, 
-  onPrivateShareClick, // <--- Added this prop
+  onPrivateShareClick, 
   handleFolderAction, handleRename, handleDelete 
 }) => {
   const navigate = useNavigate();
@@ -23,46 +23,56 @@ const FileRow = ({
   };
 
   return (
-    <div className="grid grid-cols-12 items-center px-6 py-5 bg-[#1A1A1A]/40 border border-[#333333] hover:border-[#b5172c]/40 transition-all group relative" onDoubleClick={handleDoubleClick}>
+    <div className="grid grid-cols-12 items-center px-4 md:px-6 py-4 md:py-5 bg-[#1A1A1A]/40 border border-[#333333] hover:border-[#b5172c]/40 transition-all group relative" onDoubleClick={handleDoubleClick}>
       
-      <div className="col-span-7 flex items-center gap-4">
+      {/* 1. LEFT SIDE: Takes 7 columns on mobile, 7 on desktop. Added w-full and min-w-0 to force truncation */}
+      <div className="col-span-7 flex items-center gap-3 md:gap-4 min-w-0">
         {!isFile ? (
-          <Folder className="text-yellow-500 w-5 h-5 fill-yellow-500/20" />
+          <Folder className="text-yellow-500 w-5 h-5 shrink-0 fill-yellow-500/20" />
         ) : (
-          <FileText className={`w-5 h-5 transition-colors ${f.public ? 'text-blue-400' : 'text-[#757780] group-hover:text-[#b5172c]'}`} />
+          <FileText className={`w-5 h-5 shrink-0 transition-colors ${f.public ? 'text-blue-400' : 'text-[#757780] group-hover:text-[#b5172c]'}`} />
         )}
 
-        <div className="flex flex-col cursor-pointer" onClick={handleDoubleClick}>
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-black text-white uppercase tracking-wider truncate">{f.name}</span>
+        <div className="flex flex-col cursor-pointer min-w-0 w-full" onClick={handleDoubleClick}>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-xs md:text-sm font-black text-white uppercase tracking-wider truncate block">{f.name}</span>
             {f.public && (
-              <span className="px-2 py-0.5 bg-blue-500/10 border border-blue-500/30 text-blue-400 text-[8px] font-bold tracking-tighter uppercase">Public</span>
+              <span className="px-1.5 md:px-2 py-0.5 bg-blue-500/10 border border-blue-500/30 text-blue-400 text-[8px] font-bold tracking-tighter uppercase shrink-0">Public</span>
             )}
           </div>
-          <span className="text-[9px] text-[#505258] font-bold uppercase tracking-widest">
+          <span className="text-[9px] text-[#505258] font-bold uppercase tracking-widest truncate block">
             UID: {f.id.slice(0, 8)}...
           </span>
+
+          {/* 2. THE FIX: Shows Size and Date stacked under the name ONLY on mobile */}
+          <div className="flex md:hidden items-center gap-1.5 mt-1 text-[9px] font-bold text-[#757780] uppercase tracking-widest">
+            <span className="shrink-0">{f.size ? formatFileSize(f.size) : '—'}</span>
+            <span className="text-[#333333] shrink-0">•</span>
+            <span className="truncate">{new Date(f.created_at).toLocaleDateString()}</span>
+          </div>
         </div>
       </div>
 
-      <div className="col-span-2 flex justify-center text-[11px] font-bold text-[#757780] uppercase tracking-widest">
+      {/* 3. MIDDLE: Hidden on mobile, visible on desktop */}
+      <div className="hidden md:flex col-span-2 justify-center text-[11px] font-bold text-[#757780] uppercase tracking-widest">
         {f.size ? formatFileSize(f.size) : '—'}
       </div>
 
-      <div className="col-span-1 flex flex-col items-center text-center">
+      <div className="hidden md:flex col-span-1 flex-col items-center text-center">
         <span className="text-[11px] font-black text-[#757780] uppercase tracking-widest">{new Date(f.created_at).toLocaleDateString()}</span>
         <span className="text-[11px] font-bold text-[#505258] uppercase tracking-[0.2em]">
           {new Date(f.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
         </span>
       </div>
 
-      <div className="col-span-2 flex justify-end items-center gap-4 relative">
+      {/* 4. RIGHT SIDE (ACTIONS): Takes 5 columns on mobile for extra space, 2 on desktop */}
+      <div className="col-span-5 md:col-span-2 flex justify-end items-center gap-3 md:gap-4 relative">
         <button
           onClick={() => handleDownload(id)}
           disabled={!masterKey || downloadingId !== null}
           className="text-[#757780] hover:text-[#b5172c] transition-colors disabled:opacity-50"
         >
-          {downloadingId === id ? <Loader2 className="w-5 h-5 animate-spin" /> : <Download className="w-5 h-5" />}
+          {downloadingId === id ? <Loader2 className="w-4 h-4 md:w-5 md:h-5 animate-spin" /> : <Download className="w-4 h-4 md:w-5 md:h-5" />}
         </button>
 
         {/* Share Menu */}
@@ -71,45 +81,28 @@ const FileRow = ({
             onClick={(e) => { e.stopPropagation(); setActiveShareMenu(activeShareMenu === f.id ? null : f.id); }}
             className={`transition-colors ${f.public ? 'text-blue-400' : 'text-[#757780] hover:text-[#b5172c]'}`}
           >
-            <Share2 className="w-5 h-5" />
+            <Share2 className="w-4 h-4 md:w-5 md:h-5" />
           </button>
           
           {activeShareMenu === f.id && (
             <>
               <div className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); setActiveShareMenu(null); }} />
               <div className="absolute right-0 mt-2 w-48 bg-[#1A1A1A] border border-[#333333] z-50 py-1 shadow-2xl">
-                
-                {/* PUBLIC SHARE */}
                 <button 
-                  onClick={(e) => { 
-                    e.stopPropagation(); 
-                    handleMakePublic(f); 
-                    setActiveShareMenu(null); 
-                  }} 
+                  onClick={(e) => { e.stopPropagation(); handleMakePublic(f); setActiveShareMenu(null); }} 
                   className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left"
                 >
                   <ExternalLink className="w-3.5 h-3.5" /> Share with Anyone
                 </button>
-
-                {/* PRIVATE SHARE (NOW ACTIVE) */}
                 <button 
-                  onClick={(e) => { 
-                    e.stopPropagation(); 
-                    onPrivateShareClick(f); // Triggers the modal in Dashboard.jsx
-                    setActiveShareMenu(null); 
-                  }} 
+                  onClick={(e) => { e.stopPropagation(); onPrivateShareClick(f); setActiveShareMenu(null); }} 
                   className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-[#A0A0A0] hover:bg-[#b5172c]/10 hover:text-white transition-colors text-left"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" /> Private Share
                 </button>
-
                 {f.public && (
                   <button 
-                    onClick={(e) => { 
-                      e.stopPropagation(); 
-                      handleRevokePublic(id); 
-                      setActiveShareMenu(null); 
-                    }} 
+                    onClick={(e) => { e.stopPropagation(); handleRevokePublic(id); setActiveShareMenu(null); }} 
                     className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-red-500 hover:bg-red-500/10 transition-colors text-left border-t border-[#333333]"
                   >
                     <Trash2 className="w-3.5 h-3.5" /> Revoke Access
@@ -126,7 +119,7 @@ const FileRow = ({
             onClick={(e) => { e.stopPropagation(); setActiveMenu(activeMenu === f.id ? null : f.id); }}
             className={`text-[#757780] hover:text-white transition-colors ${activeMenu === f.id ? 'text-white' : ''}`}
           >
-            <MoreVertical className="w-5 h-5" />
+            <MoreVertical className="w-4 h-4 md:w-5 md:h-5" />
           </button>
 
           {activeMenu === f.id && (
