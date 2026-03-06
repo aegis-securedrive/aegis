@@ -18,6 +18,11 @@ origins = [
     "http://localhost",
     "http://localhost:80",
     "http://localhost:5173",
+    "http://localhost:3000",
+    "http://aegisdrive.app",
+    "https://aegisrive.app",
+    "http://www.aegisdrive.app",
+    "https://www.aegisdrive.app",
 ]
 
 app.add_middleware(

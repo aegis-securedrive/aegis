@@ -1,9 +1,9 @@
 ## Installation
 Requires Docker
 
-Build and Run:
+Build and Run (Local):
 ```bash
-docker compose up -d --build
+docker-compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 ```
 Migrate Database: (Ignore if you did not make changes)
 ```bash
@@ -15,5 +15,5 @@ docker compose exec backend alembic upgrade head
 ```
 Close all containers:
 ```bash
-docker compose down
+docker-compose -f docker-compose.yml -f docker-compose.dev.yml down
 ```

@@ -1,3 +1,4 @@
+# docker-compose.yml (PRODUCTION ONLY)
 services:
   db:
     image: postgres:15-alpine
@@ -8,16 +9,17 @@ services:
       POSTGRES_DB: ${POSTGRES_DB}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
+    restart: unless-stopped
+    # Removed ports: 5432 so it is hidden from the public internet
 
   backend:
-    build: ./backend
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
     container_name: backend
-    volumes:
-      - ./backend:/app
+    restart: unless-stopped
     environment:
-      ENVIRONMENT: ${ENVIRONMENT}
+      ENVIRONMENT: production
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
@@ -26,7 +28,6 @@ services:
       SECRET_KEY: ${SECRET_KEY}
       ALGORITHM: ${ALGORITHM}
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES}
-      WATCHFILES_FORCE_COLORS: true # Remove after development
       MAIL_USERNAME: ${MAIL_USERNAME}
       MAIL_PASSWORD: ${MAIL_PASSWORD}
       MAIL_FROM: ${MAIL_FROM}
@@ -38,21 +39,18 @@ services:
     depends_on:
       - db
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
 
   frontend:
     build:
       context: ./frontend
-      target: build  # <--- CRITICAL: Stops at the Node.js stage
+      dockerfile: Dockerfile
       args:
         - VITE_API_URL=${VITE_API_URL}
     container_name: frontend
+    restart: unless-stopped
     ports:
-      - "80:5173"    # Map your computer's port 80 to Vite's 5173
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
-    command: npm run dev # Now npm will be found!
+      - "127.0.0.1:3000:80" # Maps local port 3000 to Nginx port 80
     depends_on:
       - backend
 
