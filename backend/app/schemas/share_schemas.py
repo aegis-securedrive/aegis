@@ -27,3 +27,11 @@ class SharingOverview(BaseModel):
 class PrivateFileShareRequest(BaseModel):
     folder_file_id: UUID
     emails: List[EmailStr]
+
+class SubfolderKeyUpdate(BaseModel):
+    folder_id: UUID
+    public_subfolder_key: str
+
+class MakeFolderPublicRequest(BaseModel):
+    public_folder_key: str
+    subfolders: List[SubfolderKeyUpdate] = []

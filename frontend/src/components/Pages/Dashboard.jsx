@@ -116,7 +116,7 @@ const Dashboard = () => {
 
                   {files.map((f) => (
                     <FileRow 
-                      key={f.id} f={f} formatFileSize={formatFileSize} masterKey={masterKey}
+                      key={f.id ||f.folder_id || f.folder_file_id} f={f} formatFileSize={formatFileSize} masterKey={masterKey}
                       downloadingId={downloadingId} handleDownload={handleDownload}
                       activeMenu={activeMenu} setActiveMenu={setActiveMenu}
                       activeShareMenu={activeShareMenu} setActiveShareMenu={setActiveShareMenu}

@@ -13,6 +13,7 @@ const FileRow = ({
   const navigate = useNavigate();
   const isFile = f.type !== 'folder';
   const id = f.folder_file_id || f.id;
+  const isExplicitlyPublic = f.public && (f.public_folder_key || f.public_hash);
 
   const handleDoubleClick = () => {
     if (!isFile) {
@@ -28,15 +29,15 @@ const FileRow = ({
       {/* 1. LEFT SIDE: Takes 7 columns on mobile, 7 on desktop. Added w-full and min-w-0 to force truncation */}
       <div className="col-span-7 flex items-center gap-3 md:gap-4 min-w-0">
         {!isFile ? (
-          <Folder className="text-yellow-500 w-5 h-5 shrink-0 fill-yellow-500/20" />
+          <Folder className={`w-5 h-5 shrink-0 transition-colors ${isExplicitlyPublic ? 'text-blue-400 fill-blue-500/20' : 'text-yellow-500 fill-yellow-500/20'}`} />
         ) : (
-          <FileText className={`w-5 h-5 shrink-0 transition-colors ${f.public ? 'text-blue-400' : 'text-[#757780] group-hover:text-[#b5172c]'}`} />
+          <FileText className={`w-5 h-5 shrink-0 transition-colors ${isExplicitlyPublic ? 'text-blue-400' : 'text-[#757780] group-hover:text-[#b5172c]'}`} />
         )}
 
         <div className="flex flex-col cursor-pointer min-w-0 w-full" onClick={handleDoubleClick}>
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-xs md:text-sm font-black text-white uppercase tracking-wider truncate block">{f.name}</span>
-            {f.public && (
+            {isExplicitlyPublic && (
               <span className="px-1.5 md:px-2 py-0.5 bg-blue-500/10 border border-blue-500/30 text-blue-400 text-[8px] font-bold tracking-tighter uppercase shrink-0">Public</span>
             )}
           </div>
@@ -79,7 +80,7 @@ const FileRow = ({
         <div className="relative">
           <button
             onClick={(e) => { e.stopPropagation(); setActiveShareMenu(activeShareMenu === f.id ? null : f.id); }}
-            className={`transition-colors ${f.public ? 'text-blue-400' : 'text-[#757780] hover:text-[#b5172c]'}`}
+            className={`transition-colors ${isExplicitlyPublic ? 'text-blue-400' : 'text-[#757780] hover:text-[#b5172c]'}`}
           >
             <Share2 className="w-4 h-4 md:w-5 md:h-5" />
           </button>
@@ -100,9 +101,9 @@ const FileRow = ({
                 >
                   <ShieldCheck className="w-3.5 h-3.5" /> Private Share
                 </button>
-                {f.public && (
+                {isExplicitlyPublic && (
                   <button 
-                    onClick={(e) => { e.stopPropagation(); handleRevokePublic(id); setActiveShareMenu(null); }} 
+                    onClick={(e) => { e.stopPropagation(); handleRevokePublic(f); setActiveShareMenu(null); }} 
                     className="w-full flex items-center gap-3 px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-red-500 hover:bg-red-500/10 transition-colors text-left border-t border-[#333333]"
                   >
                     <Trash2 className="w-3.5 h-3.5" /> Revoke Access

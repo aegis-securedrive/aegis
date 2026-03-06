@@ -27,6 +27,7 @@ class UserFolderBase(BaseModel):
     parent_id: Optional[UUID] = None
     public: bool = False
     readonly: bool = False
+    public_folder_key: Optional[str] = None
 
 # User Folder Read
 class UserFolderRead(UserFolderBase):

@@ -78,6 +78,7 @@ class FolderFileRead(BaseModel):
     type: str = "file"
     encrypted_folder_key: str # encrypted_file_key
     public: bool = False
+    public_encrypted_key_hash: Optional[str] = None
 
     class Config:
         from_attributes = True

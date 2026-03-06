@@ -1,8 +1,8 @@
 import { preparePublicShareData } from "./share_crypto";
 import { makeFilePublic, getPublicFileData, initiatePrivateShare, confirmPrivateShare, getPrivateShareDownload } from "./api";
 import { decryptFolderKey } from "./folder_crypto";
-import { decryptFile, decryptKeyWithFolderKey, hashBuffer } from "./file_crypto";
-import { encryptKeyWithRSAPublicKey, decryptKeyWithRSAPrivateKey, decryptRSAPrivateKey } from "./share_crypto";
+import { decryptFile, decryptKeyWithFolderKey, encryptKeyWithFolderKey, hashBuffer } from "./file_crypto";
+import { encryptKeyWithRSAPublicKey, decryptKeyWithRSAPrivateKey, decryptRSAPrivateKey, generateShareKeyHex } from "./share_crypto";
 import forge from "node-forge"
 
 /**
@@ -177,3 +177,109 @@ export async function downloadPrivateFile(fileId, masterKey, encryptedRsaPrivKey
     throw new Error(err.message || "Private download flow failed.");
   }
 }
+
+/**
+ * Takes the flat tree from the API, decrypts all folders using the MasterKey,
+ * and recursively bridges the subfolders by encrypting them with their parent's key.
+ * * @param {Array} flatTree - The array of folder objects from the GET /tree API.
+ * @param {string} targetFolderId - The UUID of the root folder being shared.
+ * @param {string} masterKey - The user's derived Master Key (forge binary string).
+ * @returns {Promise<Object>} The #ShareKey and the API payload.
+ */
+export const buildHierarchicalPayload = async (flatTree, targetFolderId, masterKey) => {
+  const rawKeys = {};
+
+  for (const node of flatTree) {
+    try {
+      const rawKey = decryptFolderKey(node.encrypted_folder_key, masterKey);
+      rawKeys[node.folder_id] = rawKey;
+    } catch (err) {
+      console.error(`Failed to decrypt folder ${node.folder_id} with MasterKey`, err);
+      throw new Error("MasterKey decryption failed for one or more subfolders.");
+    }
+  }
+
+  const shareKeyHex = generateShareKeyHex();
+  const shareKeyBytes = new Uint8Array(shareKeyHex.length/2);
+  for (let i = 0; i < shareKeyHex.length; i += 2) {
+    shareKeyBytes[i / 2] = parseInt(shareKeyHex.slice(i, i + 2), 16);
+  }
+
+  let public_folder_key_str = "";
+  const subfolders = [];
+
+  for (const node of flatTree) {
+    const rawFolderKey = rawKeys[node.folder_id]
+    if (node.folder_id === targetFolderId) {
+      const wrappedKeyObj = await encryptKeyWithFolderKey(rawFolderKey, shareKeyBytes);
+      public_folder_key_str = JSON.stringify(wrappedKeyObj);
+    } else {
+      const rawParentKey = rawKeys[node.parent_id];
+      const wrappedSubfolderKeyObj = await encryptKeyWithFolderKey(rawFolderKey, rawParentKey);
+      
+      subfolders.push({
+        folder_id: node.folder_id,
+        public_subfolder_key: JSON.stringify(wrappedSubfolderKeyObj)
+      });
+    }
+  }
+
+  return {
+    shareKeyHex,
+    apiPayload: {
+      public_folder_key: public_folder_key_str,
+      subfolders: subfolders
+    }
+  }
+}
+
+/**
+ * Decrypts a folder key using either the URL Hash (for root) or the Parent's raw key (for subfolders).
+ */
+export const unlockPublicFolderKey = async (folderObj, shareKeyHex, parentRawKey = null) => {
+    try {
+        if (folderObj.public_folder_key && shareKeyHex) {
+            // It's the Root Folder: Decrypt using the URL Hash
+            const shareKeyBytes = new Uint8Array(shareKeyHex.length / 2);
+            for (let i = 0; i < shareKeyHex.length; i += 2) {
+                shareKeyBytes[i / 2] = parseInt(shareKeyHex.slice(i, i + 2), 16);
+            }
+            return await decryptKeyWithFolderKey(folderObj.public_folder_key, shareKeyBytes);
+        } else if (folderObj.public_subfolder_key && parentRawKey) {
+            // It's a Subfolder: Decrypt using the Parent's Raw Key
+            return await decryptKeyWithFolderKey(folderObj.public_subfolder_key, parentRawKey);
+        }
+        throw new Error("Missing necessary keys to decrypt this folder.");
+    } catch (err) {
+        console.error("Decryption failed:", err);
+        throw new Error("Invalid link or corrupted decryption keys.");
+    }
+};
+
+/**
+ * Decrypts and downloads a file from inside a public folder.
+ */
+export const downloadPublicFolderFile = async (fileObj, rawFolderKey) => {
+    // 1. Unwrap the File Key (F) using the decrypted Folder Key
+    const F = await decryptKeyWithFolderKey(fileObj.encrypted_file_key, rawFolderKey);
+
+    // 2. Fetch the encrypted Blob from S3
+    const res = await fetch(fileObj.download_url);
+    if (!res.ok) throw new Error("Storage access failed. Link may have expired.");
+    const encryptedBlob = await res.blob();
+
+    // 3. Decrypt the file
+    const decryptedBlob = await decryptFile(encryptedBlob, F);
+
+    // 4. Trigger Browser Download
+    const url = URL.createObjectURL(decryptedBlob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileObj.name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+        URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+    }, 100);
+};

@@ -99,3 +99,13 @@ export const decryptKeyWithRSAPrivateKey = (wrappedKeyB64, pemPrivateKey) => {
     }
     return buf;
 };
+
+/**
+ * Generates a random 32-byte hex string to serve as the URL hash (#ShareKey).
+ * @returns {string} 64-character hex string.
+ */
+export const generateShareKeyHex = () => {
+    const array = new Uint8Array(32);
+    window.crypto.getRandomValues(array);
+    return Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
+};
