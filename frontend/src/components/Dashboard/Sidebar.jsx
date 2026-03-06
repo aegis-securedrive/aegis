@@ -1,14 +1,25 @@
 import { useNavigate } from 'react-router-dom';
-import { Shield, Share } from 'lucide-react';
+import { Shield, Share, X } from 'lucide-react'; // Added X icon
 
-const Sidebar = ({ currentVault, user, stage, onLogout }) => {
+const Sidebar = ({ currentVault, user, stage, onLogout, isMobileMenuOpen, setIsMobileMenuOpen }) => {
   const navigate = useNavigate();
 
   return (
-    <aside className="w-64 border-r border-[#757780]/30 bg-[#1e1e1e] flex flex-col shrink-0">
-      <div className="p-6 flex items-center gap-3 border-b border-[#757780]/30 h-20">
-        <img src="/aegis-block.png" alt="AEGIS Logo" className="w-12 h-12 object-contain" />
-        <span className="text-lg font-black tracking-[0.2em] text-white uppercase">Aegis</span>
+    <aside className={`
+      fixed inset-y-0 left-0 z-50 w-64 bg-[#1e1e1e] flex flex-col shrink-0 border-r border-[#757780]/30
+      transform transition-transform duration-300 ease-in-out
+      md:relative md:translate-x-0
+      ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'}
+    `}>
+      <div className="p-6 flex items-center justify-between border-b border-[#757780]/30 h-20">
+        <div className="flex items-center gap-3">
+          <img src="/aegis-block.png" alt="AEGIS Logo" className="w-12 h-12 object-contain" />
+          <span className="text-lg font-black tracking-[0.2em] text-white uppercase">Aegis</span>
+        </div>
+        {/* Mobile Close Button */}
+        <button onClick={() => setIsMobileMenuOpen(false)} className="md:hidden text-[#757780] hover:text-white">
+          <X className="w-6 h-6" />
+        </button>
       </div>
 
       <nav className="flex-1 px-4 space-y-2 mt-8">
@@ -16,18 +27,16 @@ const Sidebar = ({ currentVault, user, stage, onLogout }) => {
           Filesystem
         </div>
         <button
-          onClick={() => navigate('/dashboard/root')}
+          onClick={() => { navigate('/dashboard/root'); setIsMobileMenuOpen(false); }}
           className={`w-full flex items-center gap-4 px-4 py-4 text-xs font-black transition-all uppercase tracking-widest ${currentVault === 'root' ? 'text-white bg-white/5' : 'text-[#A0A0A0] hover:text-white'}`}
         >
-          <Shield className="w-4 h-4" />
-          Root Vault
+          <Shield className="w-4 h-4" /> Root Vault
         </button>
         <button
-          onClick={() => navigate('/dashboard/shared')}
+          onClick={() => { navigate('/dashboard/shared'); setIsMobileMenuOpen(false); }}
           className={`w-full flex items-center gap-4 px-4 py-4 text-xs font-black transition-all uppercase tracking-widest ${currentVault === 'shared' ? 'text-white bg-white/5' : 'text-[#A0A0A0] hover:text-white'}`}
         >
-          <Share className="w-4 h-4" />
-          Shared Vault
+          <Share className="w-4 h-4" /> Shared Vault
         </button>
       </nav>
 
