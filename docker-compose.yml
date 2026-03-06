@@ -53,6 +53,8 @@ services:
       - "127.0.0.1:3000:80" # Maps local port 3000 to Nginx port 80
     depends_on:
       - backend
+    environment:
+      - VITE_API_URL=${VITE_API_URL}
 
 volumes:
   postgres_data:

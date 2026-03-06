@@ -255,3 +255,51 @@ export async function revokeAllShares(fileId) {
   if (!res.ok) throw new Error("Failed to revoke shares");
   return res.json();
 }
+
+
+// Assuming API_BASE_URL and authFetch are imported at the top
+
+export async function getFolderTree(folderId) {
+  const res = await authFetch(`${API_BASE_URL}/share/${folderId}/tree`);
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({}));
+    throw new Error(error.detail || "Failed to fetch folder tree.");
+  }
+  return res.json();
+}
+
+export async function makeFolderPublic(folderId, payload) {
+  const res = await authFetch(`${API_BASE_URL}/share/${folderId}/make-folder-public`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({}));
+    throw new Error(error.detail || "Failed to secure and share folder.");
+  }
+  return res.json();
+}
+
+export async function makeFolderPrivate(folderId) {
+  const res = await authFetch(`${API_BASE_URL}/share/${folderId}/make-folder-private`, {
+    method: 'PUT'
+  });
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({}));
+    throw new Error(error.detail || "Failed to revoke folder access.");
+  }
+  return res.json();
+}
+
+// In api.js
+export async function getPublicFolderContents(folderId) {
+  const res = await fetch(`${API_BASE_URL}/share/public/folders/${folderId}`);
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({}));
+    throw new Error(error.detail || "Failed to load shared folder.");
+  }
+  return res.json();
+}

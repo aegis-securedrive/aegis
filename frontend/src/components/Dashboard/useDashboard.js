@@ -7,6 +7,8 @@ import { decryptKeyWithFolderKey, encryptKeyWithFolderKey } from '../../utils/fi
 import { decryptFolderKey, generateAndEncryptFolderKey } from '../../utils/folder_crypto';
 import { shareFilePublicly, downloadPrivateFile } from '../../utils/shareTransfer';
 import { revokeAllShares } from '../../utils/api';
+import { getFolderTree, makeFolderPublic, makeFolderPrivate } from '../../utils/api';
+import { buildHierarchicalPayload } from '../../utils/shareTransfer';
 
 // --- HELPER: Read directly from IndexedDB ---
 const getFromAegisDB = (key) => {
@@ -241,20 +243,72 @@ export const useDashboard = (currentVault) => {
   };
 
   // --- SHARE ACTIONS ---
-  const handleMakePublic = async (fileObj) => {
+  // --- SHARE ACTIONS ---
+  const handleMakePublic = async (itemObj) => {
     try {
-      let targetFolder = currentVault === 'root' ? rootFolder : folderList.find(f => f.folder_id === currentVault);
-      const link = await shareFilePublicly(fileObj, targetFolder, masterKey);
-      setShareModel({ open: true, link, fileName: fileObj.name });
-      await refreshFiles();
-    } catch (err) { setTransferError(err.message || "Sharing failed"); }
+      const isFile = itemObj.type !== 'folder';
+      let link = '';
+      
+      // --- THE CACHE BUSTER ---
+      // Force all folders to fetch fresh data on next visit
+      folderContentCache.current = {}; 
+
+      if (isFile) {
+        let targetFolder = currentVault === 'root' ? rootFolder : folderList.find(f => f.folder_id === currentVault);
+        link = await shareFilePublicly(itemObj, targetFolder, masterKey);
+      } else {
+        const folderId = itemObj.folder_id || itemObj.id;
+        const treeResponse = await getFolderTree(folderId);
+        const { shareKeyHex, apiPayload } = await buildHierarchicalPayload(treeResponse.tree, folderId, masterKey);
+        await makeFolderPublic(folderId, apiPayload);
+        link = `${window.location.origin}/share/folder/${folderId}#${shareKeyHex}`;
+      }
+
+      setFiles(prevFiles => prevFiles.map(f => 
+        (f.folder_file_id || f.folder_id || f.id) === (itemObj.folder_file_id || itemObj.folder_id || itemObj.id) 
+          ? { ...f, public: true, public_hash: isFile ? "pending" : null, public_folder_key: !isFile ? "pending" : null } 
+          : f
+      ));
+
+      setShareModel({ open: true, link, fileName: itemObj.name });
+      refreshFiles();
+
+    } catch (err) { 
+      console.error("Public sharing error:", err);
+      setTransferError(err.message || "Sharing failed"); 
+    }
   };
 
-  const handleRevokePublic = async (fileId) => {
-    try { await makeFilePrivate(fileId); await refreshFiles(); } 
-    catch (err) { setTransferError(err.message || "Revocation failed"); }
-  };
+  const handleRevokePublic = async (itemObj) => {
+    try {
+      const isFile = itemObj.type !== 'folder';
+      const itemId = itemObj.folder_file_id || itemObj.folder_id || itemObj.id;
 
+      // --- THE CACHE BUSTER ---
+      // Force all folders to fetch fresh data on next visit
+      folderContentCache.current = {}; 
+
+      setFiles(prevFiles => prevFiles.map(f => 
+        (f.folder_file_id || f.folder_id || f.id) === itemId 
+          ? { ...f, public: false, public_folder_key: null, public_hash: null } 
+          : f
+      ));
+
+      if (isFile) {
+        await makeFilePrivate(itemId);
+      } else {
+        await makeFolderPrivate(itemId);
+      }
+      
+      refreshFiles(); 
+
+    } catch (err) { 
+      console.error("Revocation error:", err);
+      setTransferError(err.message || "Revocation failed"); 
+      refreshFiles(); 
+    }
+  };
+  
   const handleRevokeAllPrivate = async (fileId) => {
     if (!confirm("Are you sure you want to revoke access for ALL operators?")) return;
     try {

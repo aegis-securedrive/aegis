@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Response, BackgroundTasks
 from typing import List
 from sqlalchemy.orm import Session
+from sqlalchemy import update, or_
 from app.core.database import get_db
-from app.schemas.share_schemas import MakeFilePublic, SharedItem, SharingOverview, PrivateFileShareRequest
+from app.schemas.share_schemas import MakeFilePublic, SharedItem, SharingOverview, PrivateFileShareRequest, SubfolderKeyUpdate, MakeFolderPublicRequest
 from app.core.dependencies import get_current_user
 from app.services.share_services import (
     set_file_public_status,
@@ -18,6 +19,7 @@ from app.models.files import FolderFile
 from app.models.users import User
 from app.models.shares import Share
 from app.models.files import File
+from app.models.folders import UserFolder, Folder
 from app.utils import s3_utils
 from uuid import UUID
 from app.utils.s3_utils import get_download_url
@@ -301,3 +303,205 @@ def revoke_all_shares(
     db.query(Share).filter(Share.file_id == file_id, Share.from_user_id == current_user).delete()
     db.commit()
     return {"status": "success", "detail": "All private access revoked."}
+
+
+@router.get("/{folder_id}/tree")
+def get_folder_tree(
+    folder_id: UUID,
+    db: Session = Depends(get_db),
+    current_user = Depends(get_current_user)
+):
+    # 1. Get the root folder of the tree we want to share
+    root_user_folder = db.query(UserFolder).filter(
+        UserFolder.folder_id == folder_id,
+        UserFolder.user_id == current_user
+    ).first()
+
+    if not root_user_folder:
+        raise HTTPException(status_code=404, detail="Folder not found")
+
+    target_folder = root_user_folder.folder
+
+    # 2. Fetch the target folder AND all of its descendants in one Ltree query
+    # We join the Folder table so we can filter by the Ltree 'path'
+    tree_nodes = db.query(UserFolder).join(Folder, UserFolder.folder_id == Folder.id).filter(
+        UserFolder.user_id == current_user,
+        Folder.path.descendant_of(target_folder.path) # <--- The Ltree magic
+    ).all()
+
+    # 3. Flatten it into a simple list for React to process
+    flat_tree = []
+    for node in tree_nodes:
+        flat_tree.append({
+            "folder_id": str(node.folder_id),
+            "parent_id": str(node.parent_id) if node.parent_id else None,
+            "encrypted_folder_key": node.encrypted_folder_key
+        })
+
+    return {
+        "status": "success",
+        "tree": flat_tree
+    }
+
+
+@router.put("/{folder_id}/make-folder-public")
+def make_folder_public(
+    folder_id: UUID,
+    request: MakeFolderPublicRequest,
+    db: Session = Depends(get_db),
+    current_user = Depends(get_current_user)
+):
+    root_user_folder = db.query(UserFolder).filter(
+        UserFolder.folder_id == folder_id,
+        UserFolder.user_id == current_user
+    ).first()
+
+    if not root_user_folder:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Folder not found')
+    
+    target_folder = root_user_folder.folder
+    root_user_folder.public = True
+    root_user_folder.public_folder_key = request.public_folder_key
+
+    for sub in request.subfolders:
+        db.query(UserFolder).filter(
+            UserFolder.folder_id == sub.folder_id,
+            UserFolder.user_id == current_user
+        ).update({
+            "public_subfolder_key": sub.public_subfolder_key
+        })
+
+    db.execute(
+        update(UserFolder)
+        .where(
+            UserFolder.user_id == current_user,
+            UserFolder.folder.has(Folder.path.descendant_of(target_folder.path)),
+            UserFolder.folder_id != folder_id
+        )
+        .values(public=True)
+    )
+
+    db.execute(
+        update(FolderFile)
+        .where(
+            FolderFile.folder.has(Folder.path.descendant_of(target_folder.path))
+        )
+        .values(public=True)
+    )
+    db.commit()
+    return {"status": "success"}
+
+
+@router.put("/{folder_id}/make-folder-private")
+def make_folder_private(
+    folder_id: UUID,
+    db: Session = Depends(get_db),
+    current_user = Depends(get_current_user)
+):
+    root_user_folder = db.query(UserFolder).filter(
+        or_(UserFolder.folder_id == folder_id,
+        UserFolder.user_id == current_user
+        ),
+        UserFolder.user_id == current_user
+    ).first()
+
+    if not root_user_folder:
+        raise HTTPException(status_code=404, detail="Folder not found")
+
+    target_folder = root_user_folder.folder
+
+    # 2. Destroy the top-level entry point
+    root_user_folder.public = False
+    root_user_folder.public_folder_key = None
+
+    # 3. Instantly destroy the hierarchical keys and public flags for ALL subfolders
+    db.execute(
+        update(UserFolder)
+        .where(
+            UserFolder.user_id == current_user,
+            UserFolder.folder.has(Folder.path.descendant_of(target_folder.path)),
+            UserFolder.folder_id != folder_id
+        )
+        .values(
+            public=False,
+            public_subfolder_key=None  # Wiping these ensures absolute security
+        )
+    )
+    
+    # 4. Cascade 'public=False' to all files so the API blocks access
+    db.execute(
+        update(FolderFile)
+        .where(
+            FolderFile.folder.has(Folder.path.descendant_of(target_folder.path))
+        )
+        .values(public=False)
+    )
+
+    db.commit()
+    return {"status": "success", "message": "Public access completely revoked."}
+
+@router.get("/public/folders/{folder_id}")
+def get_public_folder_contents(folder_id: str, db: Session = Depends(get_db)):
+    # 1. Find the requested folder (must be public)
+    target_folder = db.query(UserFolder, Folder).join(Folder, Folder.id == UserFolder.folder_id).filter(
+        or_(UserFolder.folder_id == folder_id, UserFolder.id == folder_id),
+        UserFolder.public == True
+    ).first()
+
+    if not target_folder:
+        raise HTTPException(status_code=404, detail="Folder not found or access revoked.")
+
+    uf, f = target_folder
+
+    # 2. Get public subfolders
+    subfolders_data = db.query(UserFolder, Folder).join(Folder, Folder.id == UserFolder.folder_id).filter(
+        UserFolder.parent_id == uf.folder_id,
+        UserFolder.public == True
+    ).all()
+
+    subfolders_list = [{
+        "id": sub_uf.id,
+        "folder_id": sub_uf.folder_id,
+        "name": sub_f.name,
+        "public_subfolder_key": sub_uf.public_subfolder_key,
+        "created_at": sub_uf.created_at
+    } for sub_uf, sub_f in subfolders_data]
+
+    # 3. Get public files
+    files_data = db.query(FolderFile).filter(
+        FolderFile.folder_id == uf.folder_id,
+        FolderFile.public == True
+    ).all()
+
+    files_list = []
+    for file in files_data:
+        # ---> THE S3 PRESIGNED URL FIX <---
+        # Fetch the physical file entry to get the secure s3_key
+        file_entry = db.query(File).filter(File.id == file.file_id).first()
+        download_url = None
+        
+        if file_entry:
+            # Generate the dynamic, expiring S3 URL on the fly
+            download_url = s3_utils.get_download_url(file_entry.s3_key, file.file_name)
+
+        files_list.append({
+            "id": file.id,
+            "folder_file_id": file.id,
+            "name": file.file_name,
+            "size": file.file_meta.file_size if file.file_meta else 0,
+            "encrypted_file_key": file.encrypted_file_key, 
+            "download_url": download_url, # Now it's a fresh, working S3 link!
+            "created_at": file.created_at
+        })
+
+    return {
+        "folder": {
+            "id": uf.id,
+            "folder_id": uf.folder_id,
+            "name": f.name,
+            "public_folder_key": uf.public_folder_key,
+            "public_subfolder_key": uf.public_subfolder_key
+        },
+        "subfolders": subfolders_list,
+        "files": files_list
+    }

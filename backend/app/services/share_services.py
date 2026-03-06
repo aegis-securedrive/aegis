@@ -20,12 +20,17 @@ def get_public_assets(db: Session, user_id: UUID):
     files = (
         db.query(FolderFile)
         .join(UserFolder, FolderFile.folder_id == UserFolder.folder_id)
-        .filter(UserFolder.user_id == user_id, FolderFile.public == True)
+        .filter(UserFolder.user_id == user_id, 
+                FolderFile.public == True,
+                FolderFile.public_encrypted_key_hash.isnot(None)
+        )
         .all()
     )
     folders = (
         db.query(UserFolder)
-        .filter(UserFolder.user_id == user_id, UserFolder.public == True)
+        .filter(UserFolder.user_id == user_id, 
+                UserFolder.public == True,
+                UserFolder.public_folder_key.isnot(None))
         .all()
     )
 

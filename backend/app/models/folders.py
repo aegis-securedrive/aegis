@@ -50,6 +50,8 @@ class UserFolder(Base):
     encrypted_folder_key: Mapped[str] = mapped_column(String, nullable=False)
     readonly: Mapped[bool] = mapped_column(Boolean, default=False)
     public: Mapped[bool] = mapped_column(Boolean, default=False)
+    public_folder_key: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    public_subfolder_key: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
     user: Mapped["User"] = relationship(back_populates="folders")

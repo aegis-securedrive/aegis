@@ -4,6 +4,7 @@ import { RootHandler } from './components/Shared/RootHandler';
 import Register from './components/Pages/Register';
 import Login from './components/Pages/Login';
 import PublicFileDownloadPage from './components/Pages/PublicFileDownloadPage';
+import PublicFolderView from './components/Pages/PublicFolderView';
 
 /**
  * GuestRoute: Prevents authenticated users from accessing Login/Register.
@@ -49,6 +50,11 @@ const App = () => {
           <Route 
             path="/public/download/:folderFileId" 
             element={<PublicFileDownloadPage />} 
+          />
+
+          <Route 
+            path="/share/folder/:folderId" 
+            element={<PublicFolderView />} 
           />
         </Routes>
       </Router>

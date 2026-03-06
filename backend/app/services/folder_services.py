@@ -205,6 +205,7 @@ def get_folder_contents(db: Session, folder_id: UUID, user_id: UUID):
                     name=f.name,
                     created_at=uf.created_at,
                     path=str(f.path),
+                    public_folder_key=uf.public_folder_key,
                 )
             )
 
@@ -220,6 +221,7 @@ def get_folder_contents(db: Session, folder_id: UUID, user_id: UUID):
                 created_at=f.created_at,
                 encrypted_folder_key=f.encrypted_file_key,
                 public=f.public,
+                public_encrypted_key_hash=f.public_encrypted_key_hash,
             )
         )
 
