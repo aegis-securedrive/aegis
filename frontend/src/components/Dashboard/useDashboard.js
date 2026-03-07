@@ -1,12 +1,11 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from "../context/AuthContext";
-import { getFoldersMe, getFolderContents, moveFile, renameFile, deleteFile, createFolder, renameFolder, moveFolder, deleteFolder, getSharingOverview, makeFilePrivate } from '../../utils/api';
+import { getFoldersMe, getFolderContents, moveFile, renameFile, deleteFile, createFolder, renameFolder, moveFolder, deleteFolder, getSharingOverview, makeFilePrivate, revokeAllShares, revokeAllFolderShares } from '../../utils/api';
 import { uploadFile, downloadFile } from '../../utils/fileTransfer';
 import { decryptKeyWithFolderKey, encryptKeyWithFolderKey } from '../../utils/file_crypto';
 import { decryptFolderKey, generateAndEncryptFolderKey } from '../../utils/folder_crypto';
 import { shareFilePublicly, downloadPrivateFile } from '../../utils/shareTransfer';
-import { revokeAllShares } from '../../utils/api';
 import { getFolderTree, makeFolderPublic, makeFolderPrivate } from '../../utils/api';
 import { buildHierarchicalPayload } from '../../utils/shareTransfer';
 
@@ -54,12 +53,11 @@ export const useDashboard = (currentVault) => {
   const [uploading, setUploading] = useState(false);
   const [downloadingId, setDownloadingId] = useState(null);
   const [transferError, setTransferError] = useState('');
-  const [managingFile, setManagingFile] = useState(null);
   
   // UI States managed by hook for convenience
   const [shareModel, setShareModel] = useState({ open: false, link: '', fileName: '' });
-  const [privateShareFile, setPrivateShareFile] = useState(null);
-
+  const [managingItem, setManagingItem] = useState(null);
+  const [privateShareItem, setPrivateShareItem] = useState(null);
   const fileInputRef = useRef(null);
 
   // Caches
@@ -279,43 +277,69 @@ export const useDashboard = (currentVault) => {
     }
   };
 
+  
+  
   const handleRevokePublic = async (itemObj) => {
     try {
       const isFile = itemObj.type !== 'folder';
       const itemId = itemObj.folder_file_id || itemObj.folder_id || itemObj.id;
 
-      // --- THE CACHE BUSTER ---
-      // Force all folders to fetch fresh data on next visit
+      // Force the cache buster
       folderContentCache.current = {}; 
 
+      // 1. Optimistically update the Root Vault UI
       setFiles(prevFiles => prevFiles.map(f => 
         (f.folder_file_id || f.folder_id || f.id) === itemId 
           ? { ...f, public: false, public_folder_key: null, public_encrypted_key_hash: null } 
           : f
       ));
 
+      // 2. Optimistically update the Shared Vault UI (This fixes the double-click bug!)
+      setSharedData(prev => ({
+        ...prev,
+        public_assets: prev.public_assets.filter(asset => asset.id !== itemId)
+      }));
+
+      // 3. Perform the actual database deletion
       if (isFile) {
         await makeFilePrivate(itemId);
       } else {
         await makeFolderPrivate(itemId);
       }
       
-      refreshFiles(); 
+      await refreshFiles(); // Added 'await' to prevent race conditions
 
     } catch (err) { 
       console.error("Revocation error:", err);
       setTransferError(err.message || "Revocation failed"); 
-      refreshFiles(); 
+      await refreshFiles(); // Revert UI if the server fails
     }
   };
   
-  const handleRevokeAllPrivate = async (fileId) => {
-    if (!confirm("Are you sure you want to revoke access for ALL operators?")) return;
+  const handleRevokeAllPrivate = async (itemObj) => {
+    if (!window.confirm("Are you sure you want to revoke access for ALL operators?")) return;
     try {
-      await revokeAllShares(fileId);
-      await refreshFiles(); // Automatically updates the Shared Vault UI
+      const isFolder = itemObj.type === 'folder';
+      const itemId = itemObj.folder_file_id || itemObj.folder_id || itemObj.id;
+
+      folderContentCache.current = {}; 
+
+      // Optimistically update the Shared Vault UI (Fixes the double-click bug!)
+      setSharedData(prev => ({
+        ...prev,
+        sent_assets: prev.sent_assets.filter(asset => asset.id !== itemId)
+      }));
+
+      if (isFolder) {
+        await revokeAllFolderShares(itemId);
+      } else {
+        await revokeAllShares(itemId);
+      }
+      
+      await refreshFiles(); 
     } catch (err) {
       setTransferError(err.message || "Failed to revoke all access.");
+      await refreshFiles(); // Revert UI if the server fails
     }
   };
 
@@ -386,7 +410,7 @@ export const useDashboard = (currentVault) => {
     shareModel, setShareModel, fileInputRef,
     handleUploadClick, handleFileChange, handleDownload, handleDelete, handleRename, handleMove,
     handlePrivateDownload,
-    privateShareFile, setPrivateShareFile, handleRevokeAllPrivate, managingFile, setManagingFile, refreshFiles,
+    handleRevokeAllPrivate, managingItem, setManagingItem, privateShareItem, setPrivateShareItem, refreshFiles,
     handleCreateFolder, handleFolderAction, handleMakePublic, handleRevokePublic, handleLogout
   };
 };

@@ -303,3 +303,41 @@ export async function getPublicFolderContents(folderId) {
   }
   return res.json();
 }
+
+export async function initiatePrivateFolderShare(folderId, emails) {
+  const res = await authFetch(`${API_BASE_URL}/share/private/folder/start`, {
+    method: 'POST',
+    body: JSON.stringify({ folder_id: folderId, emails })
+  });
+  if (!res.ok) throw new Error("Failed to start folder share");
+  return res.json();
+}
+
+export async function confirmPrivateFolderShare(payload) {
+  const res = await authFetch(`${API_BASE_URL}/share/private/folder/confirm`, {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) throw new Error("Failed to confirm folder share");
+  return res.json();
+}
+
+// --- FOLDER SHARE MANAGEMENT ---
+export async function getFolderShares(folderId) {
+  const res = await authFetch(`${API_BASE_URL}/share/private/folder/${folderId}/manage`);
+  if (!res.ok) throw new Error("Failed to fetch folder shares");
+  const data = await res.json();
+  return data.shares;
+}
+
+export async function revokeSingleFolderShare(shareId) {
+  const res = await authFetch(`${API_BASE_URL}/share/private/folder/revoke/${shareId}`, { method: 'DELETE' });
+  if (!res.ok) throw new Error("Failed to revoke folder share");
+  return res.json();
+}
+
+export async function revokeAllFolderShares(folderId) {
+  const res = await authFetch(`${API_BASE_URL}/share/private/folder/${folderId}/revoke-all`, { method: 'DELETE' });
+  if (!res.ok) throw new Error("Failed to revoke all folder shares");
+  return res.json();
+}

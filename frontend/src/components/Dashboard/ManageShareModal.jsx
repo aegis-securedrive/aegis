@@ -1,23 +1,32 @@
 import React, { useState, useEffect } from 'react';
-import { X, Users, Trash2, Loader2, UserPlus } from 'lucide-react';
-import { getFileShares, revokeSingleShare, revokeAllShares } from '../../utils/api';
+import { X, Users, Trash2, Loader2, UserPlus, Folder, FileText } from 'lucide-react';
+import { 
+  getFileShares, revokeSingleShare, revokeAllShares,
+  getFolderShares, revokeSingleFolderShare, revokeAllFolderShares 
+} from '../../utils/api';
 
-const ManageShareModal = ({ isOpen, onClose, fileObj, onUpdate, onAddUsers }) => {
+const ManageShareModal = ({ isOpen, onClose, itemObj, onUpdate, onAddUsers }) => {
   const [activeShares, setActiveShares] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  // Determine if we are dealing with a folder or a file
+  const isFolder = itemObj?.type === 'folder';
+  const itemId = itemObj?.folder_file_id || itemObj?.folder_id || itemObj?.id;
+
   useEffect(() => {
-    if (isOpen && fileObj) {
+    if (isOpen && itemObj) {
       fetchShares();
     }
-  }, [isOpen, fileObj]);
+  }, [isOpen, itemObj]);
 
   const fetchShares = async () => {
     setLoading(true);
     setError('');
     try {
-      const data = await getFileShares(fileObj.id); 
+      const data = isFolder 
+        ? await getFolderShares(itemId) 
+        : await getFileShares(itemId); 
       setActiveShares(data);
     } catch (err) {
       setError("Failed to load active authorizations.");
@@ -28,7 +37,10 @@ const ManageShareModal = ({ isOpen, onClose, fileObj, onUpdate, onAddUsers }) =>
 
   const handleRevokeSingle = async (shareId) => {
     try {
-      await revokeSingleShare(shareId);
+      isFolder 
+        ? await revokeSingleFolderShare(shareId) 
+        : await revokeSingleShare(shareId);
+      
       setActiveShares(activeShares.filter(s => s.share_id !== shareId));
       if (onUpdate) onUpdate(); // Refresh the Shared Vault in the background
     } catch (err) {
@@ -37,9 +49,12 @@ const ManageShareModal = ({ isOpen, onClose, fileObj, onUpdate, onAddUsers }) =>
   };
 
   const handleRevokeAll = async () => {
-    if (!confirm("Are you sure you want to revoke access for ALL operators?")) return;
+    if (!window.confirm("Are you sure you want to revoke access for ALL operators?")) return;
     try {
-      await revokeAllShares(fileObj.id);
+      isFolder 
+        ? await revokeAllFolderShares(itemId) 
+        : await revokeAllShares(itemId);
+      
       setActiveShares([]);
       if (onUpdate) onUpdate();
       onClose(); // Close modal since no shares are left
@@ -48,7 +63,7 @@ const ManageShareModal = ({ isOpen, onClose, fileObj, onUpdate, onAddUsers }) =>
     }
   };
 
-  if (!isOpen || !fileObj) return null;
+  if (!isOpen || !itemObj) return null;
 
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
@@ -62,9 +77,13 @@ const ManageShareModal = ({ isOpen, onClose, fileObj, onUpdate, onAddUsers }) =>
         <h3 className="text-white font-black uppercase tracking-[0.2em] text-sm mb-2 flex items-center gap-2">
           <Users className="w-5 h-5 text-blue-500" /> Manage Authorizations
         </h3>
-        <p className="text-[#A0A0A0] text-[10px] uppercase font-bold tracking-widest mb-6 border-b border-[#333] pb-4">
-          Resource: <span className="text-white">{fileObj.name}</span>
-        </p>
+        
+        <div className="flex items-center gap-2 mb-6 border-b border-[#333] pb-4">
+          {isFolder ? <Folder className="w-4 h-4 text-yellow-500" /> : <FileText className="w-4 h-4 text-[#757780]" />}
+          <p className="text-[#A0A0A0] text-[10px] uppercase font-bold tracking-widest">
+            Resource: <span className="text-white">{itemObj.name}</span>
+          </p>
+        </div>
 
         {error && <p className="text-red-500 text-[10px] font-bold uppercase mb-4 p-3 bg-red-500/10 border border-red-500/30">{error}</p>}
 

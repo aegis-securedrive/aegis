@@ -35,3 +35,16 @@ class SubfolderKeyUpdate(BaseModel):
 class MakeFolderPublicRequest(BaseModel):
     public_folder_key: str
     subfolders: List[SubfolderKeyUpdate] = []
+
+class PrivateFolderStartRequest(BaseModel):
+    folder_id: UUID
+    emails: List[EmailStr]
+
+class FolderShareItem(BaseModel):
+    to_user_id: UUID
+    wrapped_key: str
+
+class PrivateFolderConfirmRequest(BaseModel):
+    folder_id: UUID
+    subfolder_updates: List[SubfolderKeyUpdate]
+    shares: List[FolderShareItem]

@@ -5,7 +5,7 @@ import Register from './components/Pages/Register';
 import Login from './components/Pages/Login';
 import PublicFileDownloadPage from './components/Pages/PublicFileDownloadPage';
 import PublicFolderView from './components/Pages/PublicFolderView';
-
+import PrivateSharedView from './components/Dashboard/PrivateSharedView';
 /**
  * GuestRoute: Prevents authenticated users from accessing Login/Register.
  * they cannot go back until they terminate their session
@@ -56,6 +56,8 @@ const App = () => {
             path="/share/folder/:folderId" 
             element={<PublicFolderView />} 
           />
+
+          <Route path="/dashboard/shared-folder/:folderId" element={<PrivateSharedView />} />
         </Routes>
       </Router>
     </AuthProvider>
