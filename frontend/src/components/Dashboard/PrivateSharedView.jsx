@@ -43,6 +43,9 @@ const PrivateSharedView = () => {
     const [currentRawKey, setCurrentRawKey] = useState(null);
     const [downloadingId, setDownloadingId] = useState(null);
 
+    // --- GRAB THE FOLDER NAME FROM ROUTER STATE ---
+    const currentFolderName = location.state?.folderObj?.name || location.state?.shareObj?.name || "Shared Workspace";
+
     useEffect(() => {
         if (user && masterKey) loadFolder();
     }, [folderId, user, masterKey]);
@@ -59,7 +62,7 @@ const PrivateSharedView = () => {
             
             let rawKey;
             if (passedParentKey) {
-                // We are deep in a subfolder, use the bridge key!
+                // We are deep in a subfolder, use the bridge key from State!
                 const currentFolderData = location.state.folderObj;
                 
                 if (!currentFolderData) throw new Error("Missing folder context in router state");
@@ -165,21 +168,22 @@ const PrivateSharedView = () => {
                     </button>
                     
                     <Folder className="w-6 h-6 text-yellow-500" />
-                    <h1 className="text-base font-black uppercase tracking-[0.2em]">Secure Shared Workspace</h1>
+                    {/* DYNAMIC FOLDER NAME APPLIED HERE */}
+                    <h1 className="text-base font-black tracking-[0.2em] truncate">{currentFolderName}</h1>
                 </div>
 
                 <div className="p-6 space-y-2">
                     {contents.folders.map(sub => (
                         <div key={sub.id} onClick={() => handleSubfolderClick(sub)} className="flex items-center gap-4 p-4 border border-[#333] cursor-pointer hover:border-yellow-500/50 transition-all">
                             <Folder className="w-5 h-5 text-yellow-500" />
-                            <span className="text-xs font-black uppercase tracking-wider">{sub.name}</span>
+                            <span className="text-xs font-black tracking-wider">{sub.name}</span>
                         </div>
                     ))}
 
                     {contents.files.map(file => (
                         <div key={file.id} className="flex items-center gap-4 p-4 border border-[#333] hover:border-[#b5172c]/40 transition-all">
                             <FileText className="w-5 h-5 text-[#757780]" />
-                            <span className="text-xs font-black uppercase tracking-wider flex-1">{file.name}</span>
+                            <span className="text-xs font-black tracking-wider flex-1">{file.name}</span>
                             <button onClick={() => handleDownload(file)} className="px-4 py-2 bg-white/5 hover:bg-[#b5172c] text-[10px] font-black uppercase tracking-widest flex items-center gap-2 transition-all">
                                 {downloadingId === file.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />} Download
                             </button>

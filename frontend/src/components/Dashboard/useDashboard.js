@@ -320,11 +320,13 @@ export const useDashboard = (currentVault) => {
     if (!window.confirm("Are you sure you want to revoke access for ALL operators?")) return;
     try {
       const isFolder = itemObj.type === 'folder';
-      const itemId = itemObj.folder_file_id || itemObj.folder_id || itemObj.id;
+      
+      // Since this is ONLY triggered from the Shared Vault, the ID is always 'id'
+      const itemId = itemObj.id;
 
       folderContentCache.current = {}; 
 
-      // Optimistically update the Shared Vault UI (Fixes the double-click bug!)
+      // Optimistically update the Shared Vault UI
       setSharedData(prev => ({
         ...prev,
         sent_assets: prev.sent_assets.filter(asset => asset.id !== itemId)
@@ -339,7 +341,7 @@ export const useDashboard = (currentVault) => {
       await refreshFiles(); 
     } catch (err) {
       setTransferError(err.message || "Failed to revoke all access.");
-      await refreshFiles(); // Revert UI if the server fails
+      await refreshFiles(); 
     }
   };
 

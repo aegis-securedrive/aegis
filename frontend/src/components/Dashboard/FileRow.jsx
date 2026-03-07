@@ -23,10 +23,14 @@ const FileRow = ({
     }
   };
 
+  // --- THE FIX: Create ONE standardized local date object for the whole row ---
+  const dateStr = f.created_at || '';
+  const utcDateStr = dateStr.endsWith('Z') ? dateStr : `${dateStr}Z`;
+  const localDateObj = new Date(utcDateStr);
+
   return (
     <div className="grid grid-cols-12 items-center px-4 md:px-6 py-4 md:py-5 bg-[#1A1A1A]/40 border border-[#333333] hover:border-[#b5172c]/40 transition-all group relative" onDoubleClick={handleDoubleClick}>
       
-      {/* 1. LEFT SIDE: Takes 7 columns on mobile, 7 on desktop. Added w-full and min-w-0 to force truncation */}
       <div className="col-span-7 flex items-center gap-3 md:gap-4 min-w-0">
         {!isFile ? (
           <Folder className={`w-5 h-5 shrink-0 transition-colors ${isExplicitlyPublic ? 'text-blue-400 fill-blue-500/20' : 'text-yellow-500 fill-yellow-500/20'}`} />
@@ -36,37 +40,33 @@ const FileRow = ({
 
         <div className="flex flex-col cursor-pointer min-w-0 w-full" onClick={handleDoubleClick}>
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xs md:text-sm font-black text-white uppercase tracking-wider truncate block">{f.name}</span>
+            <span className="text-xs md:text-sm font-black text-white tracking-wider truncate block">{f.name}</span>
             {isExplicitlyPublic && (
               <span className="px-1.5 md:px-2 py-0.5 bg-blue-500/10 border border-blue-500/30 text-blue-400 text-[8px] font-bold tracking-tighter uppercase shrink-0">Public</span>
             )}
           </div>
-          <span className="text-[9px] text-[#505258] font-bold uppercase tracking-widest truncate block">
-            UID: {f.id.slice(0, 8)}...
-          </span>
 
-          {/* 2. THE FIX: Shows Size and Date stacked under the name ONLY on mobile */}
           <div className="flex md:hidden items-center gap-1.5 mt-1 text-[9px] font-bold text-[#757780] uppercase tracking-widest">
             <span className="shrink-0">{f.size ? formatFileSize(f.size) : '—'}</span>
             <span className="text-[#333333] shrink-0">•</span>
-            <span className="truncate">{new Date(f.created_at).toLocaleDateString()}</span>
+            {/* Using standardized localDateObj here */}
+            <span className="truncate">{localDateObj.toLocaleDateString()}</span>
           </div>
         </div>
       </div>
 
-      {/* 3. MIDDLE: Hidden on mobile, visible on desktop */}
       <div className="hidden md:flex col-span-2 justify-center text-[11px] font-bold text-[#757780] uppercase tracking-widest">
         {f.size ? formatFileSize(f.size) : '—'}
       </div>
 
       <div className="hidden md:flex col-span-1 flex-col items-center text-center">
-        <span className="text-[11px] font-black text-[#757780] uppercase tracking-widest">{new Date(f.created_at).toLocaleDateString()}</span>
+        {/* Using standardized localDateObj here */}
+        <span className="text-[11px] font-black text-[#757780] uppercase tracking-widest">{localDateObj.toLocaleDateString()}</span>
         <span className="text-[11px] font-bold text-[#505258] uppercase tracking-[0.2em]">
-          {new Date(f.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          {localDateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
         </span>
       </div>
 
-      {/* 4. RIGHT SIDE (ACTIONS): Takes 5 columns on mobile for extra space, 2 on desktop */}
       <div className="col-span-5 md:col-span-2 flex justify-end items-center gap-3 md:gap-4 relative">
         <button
           onClick={() => handleDownload(id)}

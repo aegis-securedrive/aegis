@@ -23,35 +23,32 @@ const Sidebar = ({ currentVault, user, stage, onLogout, isMobileMenuOpen, setIsM
       </div>
 
       <nav className="flex-1 px-4 space-y-2 mt-8">
-        <div className="p-3 bg-[#b5172c]/10 text-[#b5172c] border-l-4 border-[#b5172c] font-black text-[11px] uppercase tracking-[0.25em] mb-4">
-          Filesystem
-        </div>
         <button
           onClick={() => { navigate('/dashboard/root'); setIsMobileMenuOpen(false); }}
-          className={`w-full flex items-center gap-4 px-4 py-4 text-xs font-black transition-all uppercase tracking-widest ${currentVault === 'root' ? 'text-white bg-white/5' : 'text-[#A0A0A0] hover:text-white'}`}
+          className={`w-full flex items-center gap-4 px-4 py-4 text-xs font-black transition-all tracking-widest ${currentVault === 'root' ? 'text-white bg-white/5' : 'text-[#A0A0A0] hover:text-white'}`}
         >
-          <Shield className="w-4 h-4" /> Root Vault
+          <Shield className="w-4 h-4" /> My Files
         </button>
         <button
           onClick={() => { navigate('/dashboard/shared'); setIsMobileMenuOpen(false); }}
-          className={`w-full flex items-center gap-4 px-4 py-4 text-xs font-black transition-all uppercase tracking-widest ${currentVault === 'shared' ? 'text-white bg-white/5' : 'text-[#A0A0A0] hover:text-white'}`}
+          className={`w-full flex items-center gap-4 px-4 py-4 text-xs font-black transition-all tracking-widest ${currentVault === 'shared' ? 'text-white bg-white/5' : 'text-[#A0A0A0] hover:text-white'}`}
         >
-          <Share className="w-4 h-4" /> Shared Vault
+          <Share className="w-4 h-4" /> Shared
         </button>
       </nav>
 
       <div className="p-3 border-t border-[#757780]/30 bg-[#1A1A1A]">
         <div className="p-4 border border-[#333333] rounded-sm hover:border-[#b5172c] transition-all group">
-          <p className="text-[9px] font-black text-[#b5172c] uppercase tracking-[0.3em] mb-1">Active Operator</p>
-          <p className="text-xs font-black text-white truncate uppercase tracking-widest">
+          <p className="text-[12px] font-black text-[#b5172c] tracking-[0.3em] mb-1">Username</p>
+          <p className="text-xs font-black text-white truncate tracking-widest">
             {user?.username || 'ROOT_ADM'}
           </p>
           <button
             onClick={onLogout}
             disabled={stage === 'processing'}
-            className="mt-4 w-full py-2 bg-[#710f1c]/10 hover:bg-[#b5172c] text-[#b5172c] hover:text-white border border-[#b5172c]/40 text-[9px] font-black transition-all uppercase tracking-widest cursor-pointer disabled:opacity-50"
+            className="mt-4 w-full py-2 bg-[#710f1c]/10 hover:bg-[#b5172c] text-[#b5172c] hover:text-white border border-[#b5172c]/40 text-[9px] font-black transition-all tracking-widest cursor-pointer disabled:opacity-50"
           >
-            {stage === 'processing' ? 'TERMINATING...' : 'Terminate Session'}
+            {stage === 'processing' ? 'LOGGING OUT...' : 'Log Out'}
           </button>
         </div>
       </div>
