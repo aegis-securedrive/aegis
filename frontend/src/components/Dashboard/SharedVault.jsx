@@ -42,8 +42,12 @@ const SharedVault = ({ sharedData, onRevokePublic, onRevokeAllPrivate, onManageC
 
                 {/* Mobile: 4 cols, Desktop: 3 cols */}
                 <div className="col-span-4 md:col-span-3 flex justify-end gap-2 relative">
+                  {/* ---> THE FIX IS RIGHT HERE <--- */}
                   <button 
-                    onClick={() => item.type === 'folder' ? navigate(`/dashboard/${item.id}`) : onPrivateDownload(item.id)} 
+                    onClick={() => item.type === 'folder' 
+                      ? navigate(`/dashboard/shared-folder/${item.id}`, { state: { shareObj: item } }) 
+                      : onPrivateDownload(item.id)
+                    } 
                     disabled={downloadingId === item.id}
                     className="px-3 md:px-4 py-1.5 border border-[#333333] hover:border-[#b5172c] text-[#757780] hover:text-[#b5172c] text-[9px] font-black uppercase tracking-widest transition-all disabled:opacity-50 flex items-center gap-2 shrink-0"
                   >
@@ -90,7 +94,6 @@ const SharedVault = ({ sharedData, onRevokePublic, onRevokeAllPrivate, onManageC
                 </div>
 
                 <div className="col-span-4 md:col-span-3 flex justify-end">
-                  {/* THE FIX: Passing the whole 'item' object here instead of just item.id */}
                   <button onClick={() => onRevokePublic(item)} className="px-3 md:px-4 py-1.5 border border-[#333333] hover:border-red-500 text-red-500 text-[9px] font-black uppercase tracking-widest transition-all shrink-0">
                     Revoke
                   </button>
@@ -138,8 +141,9 @@ const SharedVault = ({ sharedData, onRevokePublic, onRevokeAllPrivate, onManageC
                   >
                     Edit
                   </button>
+                  {/* ---> FIX: Pass 'item' object instead of just 'item.id' <--- */}
                   <button 
-                    onClick={() => onRevokeAllPrivate(item.id)} 
+                    onClick={() => onRevokeAllPrivate(item)} 
                     className="px-2 md:px-4 py-1.5 border border-[#333333] hover:border-red-500 text-[#757780] hover:text-red-500 text-[9px] font-black uppercase tracking-widest transition-all shrink-0"
                   >
                     Revoke All

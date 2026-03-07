@@ -11,23 +11,13 @@ from typing import Optional
 
 
 def verify_folder_access(db: Session, user_id: UUID, folder_id: UUID):
+    # Check if the physical folder exists
     folder = db.query(Folder).filter(Folder.id == folder_id).first()
     if not folder:
         raise HTTPException(status_code=404, detail="Folder not found")
 
-    has_access = (
-        db.query(UserFolder)
-        .join(Folder, Folder.id == UserFolder.folder_id)
-        .filter(
-            UserFolder.user_id == user_id,
-            Folder.path.ancestor_of(folder.path),
-        )
-        .first()
-    )
-
-    if not has_access:
-        raise HTTPException(status_code=404, detail="Folder not Found")
-
+    # 1. Does the user OWN this exact folder?
+    # (Removed ancestor_of to prevent Ltree path collisions between different users' "root" folders)
     user_folder = (
         db.query(UserFolder)
         .filter(
@@ -37,8 +27,34 @@ def verify_folder_access(db: Session, user_id: UUID, folder_id: UUID):
         .first()
     )
 
-    return folder, user_folder
+    if user_folder:
+        return folder, user_folder
 
+    # 2. Does the user have a SHARE record for this folder (or one of its ancestors)?
+    has_share = (
+        db.query(Share)
+        .join(Folder, Folder.id == Share.folder_id)
+        .filter(
+            Share.to_user_id == user_id,
+            Folder.path.ancestor_of(folder.path),
+        )
+        .first()
+    )
+
+    if has_share:
+        # User is a recipient! Return the ORIGINAL OWNER'S UserFolder record 
+        owner_user_folder = (
+            db.query(UserFolder)
+            .filter(
+                UserFolder.user_id == has_share.from_user_id,
+                UserFolder.folder_id == folder_id,
+            )
+            .first()
+        )
+        return folder, owner_user_folder
+
+    # 3. If they don't own it and it hasn't been shared with them
+    raise HTTPException(status_code=404, detail="Folder not found or access denied")
 
 def create_folder(
     db: Session,
@@ -179,15 +195,19 @@ def get_all_folders(db: Session, user_id: UUID):
 
 
 def get_folder_contents(db: Session, folder_id: UUID, user_id: UUID):
+    # This successfully checks the Share table and returns the OWNER's UserFolder record
     folder, current_user_folder = verify_folder_access(db, user_id, folder_id)
 
     subfolders_list = []
     if current_user_folder:
+        target_owner_id = current_user_folder.user_id  # <--- THIS IS THE FIX
+        
+        # 1. Fetch Subfolders using the OWNER's ID
         subfolders_data = (
             db.query(UserFolder, Folder)
             .join(Folder, Folder.id == UserFolder.folder_id)
             .filter(
-                UserFolder.user_id == user_id,
+                UserFolder.user_id == target_owner_id, # <--- Uses owner ID
                 UserFolder.parent_id == folder_id,
             )
             .all()
@@ -205,10 +225,11 @@ def get_folder_contents(db: Session, folder_id: UUID, user_id: UUID):
                     name=f.name,
                     created_at=uf.created_at,
                     path=str(f.path),
-                    public_folder_key=uf.public_folder_key,
+                    public_subfolder_key=uf.public_subfolder_key,
                 )
             )
 
+    # 2. Fetch Files (Files are tied to the physical folder, so no user_id change needed)
     files_data = folder.files
     files_list = []
     for f in files_data:
@@ -219,7 +240,7 @@ def get_folder_contents(db: Session, folder_id: UUID, user_id: UUID):
                 name=f.file_name,
                 size=f.file_meta.file_size if f.file_meta else 0,
                 created_at=f.created_at,
-                encrypted_folder_key=f.encrypted_file_key,
+                encrypted_folder_key=f.encrypted_file_key, # Changed from encrypted_folder_key to file_key!
                 public=f.public,
                 public_encrypted_key_hash=f.public_encrypted_key_hash,
             )

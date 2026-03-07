@@ -13,7 +13,7 @@ const FileRow = ({
   const navigate = useNavigate();
   const isFile = f.type !== 'folder';
   const id = f.folder_file_id || f.id;
-  const isExplicitlyPublic = f.public && (f.public_folder_key || f.public_encrypted_key_hash);
+  const isExplicitlyPublic = Boolean(f.public);
 
   const handleDoubleClick = () => {
     if (!isFile) {

@@ -36,6 +36,7 @@ class UserFolderRead(UserFolderBase):
     created_at: datetime
     path: Optional[str] = None # serialized Ltree
     type: str = "folder"
+    public_subfolder_key: Optional[str] = None
     
     model_config = ConfigDict(from_attributes=True)
 

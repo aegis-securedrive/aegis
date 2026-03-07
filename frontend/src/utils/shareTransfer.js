@@ -1,5 +1,5 @@
 import { preparePublicShareData } from "./share_crypto";
-import { makeFilePublic, getPublicFileData, initiatePrivateShare, confirmPrivateShare, getPrivateShareDownload } from "./api";
+import { makeFilePublic, getPublicFileData, initiatePrivateShare, confirmPrivateShare, getPrivateShareDownload, initiatePrivateFolderShare, confirmPrivateFolderShare } from "./api";
 import { decryptFolderKey } from "./folder_crypto";
 import { decryptFile, decryptKeyWithFolderKey, encryptKeyWithFolderKey, hashBuffer } from "./file_crypto";
 import { encryptKeyWithRSAPublicKey, decryptKeyWithRSAPrivateKey, decryptRSAPrivateKey, generateShareKeyHex } from "./share_crypto";
@@ -283,3 +283,81 @@ export const downloadPublicFolderFile = async (fileObj, rawFolderKey) => {
         document.body.removeChild(a);
     }, 100);
 };
+
+export async function shareFolderPrivately(folderId, emailsArray, masterKey) {
+  try {
+    // 1. Initiate API Call and get the folder tree
+    const { folder, subfolders, recipients, not_found } = await initiatePrivateFolderShare(folderId, emailsArray);
+
+    if (recipients.length === 0) return { sharedCount: 0, not_found };
+
+    // 2. Decrypt all folders using the MasterKey
+    const rawKeys = {};
+    rawKeys[folder.folder_id] = decryptFolderKey(folder.encrypted_folder_key, masterKey);
+
+    for (const sub of subfolders) {
+      rawKeys[sub.folder_id] = decryptFolderKey(sub.encrypted_folder_key, masterKey);
+    }
+
+    // 3. THE FIX: Always generate public_subfolder_keys (Self-Healing)
+    const subfolder_updates = [];
+    for (const sub of subfolders) {
+      const rawFolderKey = rawKeys[sub.folder_id];
+      const rawParentKey = rawKeys[sub.parent_id];
+      
+      // We removed the 'if (!sub.public_subfolder_key)' check!
+      // This forces the math to run perfectly every time.
+      if (rawFolderKey && rawParentKey) {
+        const wrappedObj = await encryptKeyWithFolderKey(rawFolderKey, rawParentKey);
+        subfolder_updates.push({
+          user_folder_id: sub.user_folder_id,
+          folder_id: sub.folder_id,
+          public_subfolder_key: JSON.stringify(wrappedObj)
+        });
+      }
+    }
+
+    // 4. Wrap the Root Folder Key with Recipients' RSA Public Keys
+    const rootRawKey = rawKeys[folder.folder_id];
+    const shares = recipients.map(user => {
+      const wrappedKey = encryptKeyWithRSAPublicKey(rootRawKey, user.public_key);
+      return { to_user_id: user.id, wrapped_key: wrappedKey };
+    });
+
+    // 5. Confirm Share
+    await confirmPrivateFolderShare({
+      folder_id: folder.folder_id,
+      subfolder_updates,
+      shares
+    });
+
+    return { sharedCount: recipients.length, not_found };
+  } catch (err) {
+    console.error("Failed to share folder privately:", err);
+    throw new Error(err.message || "Private folder sharing flow failed.");
+  }
+}
+/**
+ * Unlocks the ROOT of a privately shared folder using the user's RSA Private Key.
+ */
+export async function unlockPrivateSharedFolder(sharedFolderObj, masterKey, encryptedRsaPrivKey) {
+  try {
+    // 1. Decrypt the user's RSA Private Key
+    const rsaPrivPem = decryptRSAPrivateKey(encryptedRsaPrivKey, masterKey);
+
+    // --- THE FIX: Read from wrapped_key, not encrypted_folder_key ---
+    const rsaCiphertext = sharedFolderObj.wrapped_key; 
+    
+    if (!rsaCiphertext) {
+        throw new Error("Missing wrapped key in shared folder object.");
+    }
+
+    // 2. Unwrap the root Folder Key using the RSA Private Key
+    const rawFolderKey = decryptKeyWithRSAPrivateKey(rsaCiphertext, rsaPrivPem);
+
+    return rawFolderKey;
+  } catch (err) {
+    console.error("Failed to unlock shared folder:", err);
+    throw new Error("Could not decrypt shared folder access.");
+  }
+}

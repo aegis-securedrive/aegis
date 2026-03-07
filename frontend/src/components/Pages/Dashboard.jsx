@@ -21,8 +21,8 @@ const Dashboard = () => {
     uploading, downloadingId, transferError, setTransferError,
     shareModel, setShareModel, fileInputRef,
     handleUploadClick, handleFileChange, handleDownload, handleDelete, handleRename, handleMove,
-    handlePrivateDownload,
-    setPrivateShareFile, privateShareFile, handleRevokeAllPrivate, managingFile, setManagingFile, refreshFiles,
+    handlePrivateDownload, setPrivateShareItem, privateShareItem, managingItem, setManagingItem,
+    handleRevokeAllPrivate, refreshFiles,
     handleCreateFolder, handleFolderAction, handleMakePublic, handleRevokePublic, handleLogout
   } = useDashboard(currentVault);
 
@@ -93,10 +93,14 @@ const Dashboard = () => {
             )}
 
             {currentVault === 'shared' ? (
-              <SharedVault sharedData={sharedData} 
-                onRevokePublic={handleRevokePublic} onRevokeAllPrivate={handleRevokeAllPrivate} 
-                onManageClick={(file) => setManagingFile(file)} onPrivateDownload={handlePrivateDownload}
-                downloadingId={downloadingId} />
+              <SharedVault 
+                sharedData={sharedData} 
+                onRevokePublic={handleRevokePublic} 
+                onRevokeAllPrivate={handleRevokeAllPrivate} 
+                onManageClick={(item) => setManagingItem(item)} // <-- Changed here
+                onPrivateDownload={handlePrivateDownload}
+                downloadingId={downloadingId} 
+              />
             ) : (
               files.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-64 border border-[#333333] border-dashed">
@@ -121,7 +125,7 @@ const Dashboard = () => {
                       activeMenu={activeMenu} setActiveMenu={setActiveMenu}
                       activeShareMenu={activeShareMenu} setActiveShareMenu={setActiveShareMenu}
                       handleMakePublic={handleMakePublic} handleRevokePublic={handleRevokePublic}
-                      onPrivateShareClick={() => setPrivateShareFile(f)}
+                      onPrivateShareClick={() => setPrivateShareItem(f)}
                       handleFolderAction={(action, folder) => {
                         if (action === 'moveFile') {
                           const targetId = prompt("Enter Target Folder ID:");
@@ -141,8 +145,24 @@ const Dashboard = () => {
       </div>
 
       <ShareModal shareModel={shareModel} setShareModel={setShareModel} />
-      <PrivateShareModal isOpen={!!privateShareFile} onClose={() => setPrivateShareFile(null)} fileObj={privateShareFile} masterKey={masterKey} encryptedFolderKey={getFolderKeyForModal(privateShareFile)} />
-      <ManageShareModal isOpen={!!managingFile} onClose={() => setManagingFile(null)} fileObj={managingFile} onUpdate={refreshFiles} onAddUsers={() => { setPrivateShareFile(managingFile); setManagingFile(null); }} />
+      <PrivateShareModal 
+        isOpen={!!privateShareItem} 
+        onClose={() => setPrivateShareItem(null)} 
+        itemObj={privateShareItem} 
+        masterKey={masterKey} 
+        encryptedFolderKey={getFolderKeyForModal(privateShareItem)} 
+      />
+
+      <ManageShareModal 
+        isOpen={!!managingItem} 
+        onClose={() => setManagingItem(null)} 
+        itemObj={managingItem} 
+        onUpdate={refreshFiles} 
+        onAddUsers={() => { 
+          setPrivateShareItem(managingItem); 
+          setManagingItem(null); 
+        }} 
+      />
       <LogoutOverlay stage={stage} />
     </div>
   );
