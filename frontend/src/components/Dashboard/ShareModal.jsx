@@ -13,7 +13,7 @@ const ShareModal = ({ shareModel, setShareModel }) => {
         <h3 className="text-[#b5172c] font-black uppercase tracking-[0.3em] text-sm mb-2 flex items-center gap-2">
           <ShieldCheck className="w-4 h-4" /> Public Access Link
         </h3>
-        <p className="text-[#A0A0A0] text-[10px] uppercase font-bold tracking-widest mb-6">Resource: {shareModel.fileName}</p>
+        <p className="text-[#A0A0A0] text-[10px] font-bold tracking-widest mb-6">RESOURCE: {shareModel.fileName}</p>
         <div className="bg-black/50 border border-[#333333] p-4 flex items-center gap-4 mb-6 group hover:border-[#b5172c]/40 transition-colors">
           <input readOnly value={shareModel.link} className="bg-transparent flex-1 text-xs font-mono text-white outline-none" />
           <button
@@ -24,7 +24,7 @@ const ShareModal = ({ shareModel, setShareModel }) => {
           </button>
         </div>
         <div className="p-4 bg-[#b5172c]/5 border-l-2 border-[#b5172c] text-[10px] text-[#A0A0A0] leading-relaxed uppercase tracking-widest">
-          CAUTION: This URL contains a unique decryption fragment (#). Anyone with this link can view the resource.
+          CAUTION: This Link is created once, please copy it, you will not be able to view it again.
         </div>
       </div>
     </div>

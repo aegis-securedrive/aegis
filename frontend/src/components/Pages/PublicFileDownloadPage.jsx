@@ -89,7 +89,7 @@ const PublicFileDownloadPage = () => {
           </div>
 
           <h1 className="text-sm font-black uppercase tracking-[0.2em] text-[#757780] mb-2">Shared File</h1>
-          <h2 className="text-lg font-black uppercase tracking-wider text-white mb-10 break-all">
+          <h2 className="text-lg font-black tracking-wider text-white mb-10 break-all">
             {fileMeta?.file_name || "Unknown File"}
           </h2>
 

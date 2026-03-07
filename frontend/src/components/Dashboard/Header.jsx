@@ -43,24 +43,23 @@ const Header = ({ currentVault, folderList, onCreateFolder, onUploadClick, fileI
           <Menu className="w-6 h-6" />
         </button>
 
-        <nav className="flex items-center text-xs md:text-sm font-black uppercase tracking-widest text-[#757780] overflow-hidden whitespace-nowrap">
+        <nav className="flex items-center text-xs md:text-sm font-black tracking-widest text-[#757780] overflow-hidden whitespace-nowrap">
           <button
             onClick={() => navigate('/dashboard/root')}
             className={`hover:text-white transition-colors ${currentVault === 'root' ? 'text-white' : ''}`}
           >
-            Root
+            My Files
           </button>
           {renderBreadcrumbs()}
         </nav>
       </div>
 
       <div className="flex items-center gap-3 md:gap-6 shrink-0">
-        <div className="hidden md:flex items-center gap-2">
-          <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
-          <span className="text-[10px] font-black text-[#A0A0A0] uppercase tracking-widest">RSA-4096 Secure</span>
-        </div>
-
-        <button onClick={onCreateFolder} className="p-2 md:p-3 border border-[#333333] rounded-sm hover:border-[#b5172c] transition-all">
+        <button 
+          onClick={onCreateFolder} 
+          title="Add folder" 
+          className="p-2 md:p-3 border border-[#333333] rounded-sm hover:border-[#b5172c] transition-all"
+        >
           <FolderPlus className="w-4 h-4 md:w-5 md:h-5 text-[#757780] hover:text-[#b5172c]" />
         </button>
 
@@ -71,7 +70,7 @@ const Header = ({ currentVault, folderList, onCreateFolder, onUploadClick, fileI
           disabled={!masterKey || !rootFolder || uploading}
           className="px-3 py-2 md:px-8 md:py-3 bg-[#b5172c] hover:bg-[#8B1222] disabled:opacity-50 text-white border-b-4 border-[#710f1c] text-[10px] md:text-[11px] font-black uppercase tracking-widest md:tracking-[0.2em] transition-all active:translate-y-1 whitespace-nowrap"
         >
-          {uploading ? 'UPLOADING…' : <span className="hidden md:inline">Upload Resource</span>}
+          {uploading ? 'UPLOADING…' : <span className="hidden md:inline">Upload File</span>}
           {/* Show just 'UPLOAD' on small screens */}
           {!uploading && <span className="md:hidden">Upload</span>}
         </button>

@@ -95,7 +95,7 @@ const PublicFolderView = () => {
                         <button onClick={() => navigate(-1)} className="p-2 hover:bg-[#333] transition-colors"><ChevronLeft className="w-5 h-5 text-[#757780]" /></button>
                     )}
                     <Folder className="w-6 h-6 text-[#b5172c]" />
-                    <h1 className="text-sm md:text-base font-black uppercase tracking-[0.2em]">{contents.folder.name}</h1>
+                    <h1 className="text-sm md:text-base font-black tracking-[0.2em]">{contents.folder.name}</h1>
                 </div>
 
                 {/* CONTENTS */}
@@ -109,7 +109,7 @@ const PublicFolderView = () => {
                             {contents.subfolders.map(sub => (
                                 <div key={sub.id} onClick={() => handleSubfolderClick(sub.folder_id)} className="flex items-center gap-4 p-4 border border-[#333] bg-[#0a0a0a] hover:border-yellow-500/50 cursor-pointer transition-colors group">
                                     <Folder className="w-5 h-5 text-yellow-500 fill-yellow-500/20" />
-                                    <span className="text-xs font-black uppercase tracking-wider flex-1 group-hover:text-yellow-500 transition-colors">{sub.name}</span>
+                                    <span className="text-xs font-black tracking-wider flex-1 group-hover:text-yellow-500 transition-colors">{sub.name}</span>
                                 </div>
                             ))}
 
@@ -118,7 +118,7 @@ const PublicFolderView = () => {
                                 <div key={file.id} className="flex items-center gap-4 p-4 border border-[#333] bg-[#0a0a0a] hover:border-[#b5172c]/40 transition-colors">
                                     <FileText className="w-5 h-5 text-[#757780]" />
                                     <div className="flex flex-col flex-1 min-w-0">
-                                        <span className="text-xs font-black uppercase tracking-wider truncate">{file.name}</span>
+                                        <span className="text-xs font-black tracking-wider truncate">{file.name}</span>
                                         <span className="text-[9px] text-[#505258] font-bold uppercase tracking-widest">{formatFileSize(file.size)}</span>
                                     </div>
                                     <button 

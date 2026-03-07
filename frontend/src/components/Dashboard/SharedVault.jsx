@@ -16,7 +16,7 @@ const SharedVault = ({ sharedData, onRevokePublic, onRevokeAllPrivate, onManageC
           <span className="text-[10px] bg-[#333333] px-2 py-0.5 rounded text-white font-mono">{sharedData.received_assets.length}</span>
         </div>
         {sharedData.received_assets.length === 0 ? (
-          <p className="text-[10px] text-[#505258] font-bold uppercase tracking-widest py-4 italic">No incoming secure transfers detected</p>
+          <p className="text-[10px] text-[#505258] font-bold uppercase tracking-widest py-4 italic">Empty</p>
         ) : (
           <div className="flex flex-col gap-2">
             {sharedData.received_assets.map(item => (
@@ -26,8 +26,8 @@ const SharedVault = ({ sharedData, onRevokePublic, onRevokeAllPrivate, onManageC
                 <div className="col-span-8 md:col-span-6 flex items-center gap-3 md:gap-4 min-w-0">
                   {item.type === 'folder' ? <Folder className="text-yellow-500 w-4 h-4 shrink-0" /> : <FileText className="text-[#757780] w-4 h-4 shrink-0" />}
                   <div className="flex flex-col min-w-0 w-full">
-                    <span className="text-xs font-black text-white uppercase tracking-wider truncate block">{item.name}</span>
-                    <span className="text-[9px] text-[#b5172c] font-black uppercase tracking-widest truncate block">Operator: {item.owner_username}</span>
+                    <span className="text-xs font-black text-white tracking-wider truncate block">{item.name}</span>
+                    <span className="text-[9px] text-[#b5172c] font-black tracking-widest truncate block">SENT BY: {item.owner_username}</span>
                     {/* Mobile Only Date */}
                     <span className="md:hidden text-[9px] font-bold text-[#505258] uppercase tracking-widest mt-1">
                       {new Date(item.created_at).toLocaleDateString()}
@@ -68,11 +68,11 @@ const SharedVault = ({ sharedData, onRevokePublic, onRevokeAllPrivate, onManageC
       <div className="space-y-4">
         <div className="flex items-center gap-3 border-b border-[#333333] pb-2">
           <ExternalLink className="w-4 h-4 text-blue-400" />
-          <h2 className="text-[11px] font-black uppercase tracking-[0.3em] text-[#757780]">Public Distribution</h2>
+          <h2 className="text-[11px] font-black uppercase tracking-[0.3em] text-[#757780]">Public Resources</h2>
           <span className="text-[10px] bg-[#333333] px-2 py-0.5 rounded text-white font-mono">{sharedData.public_assets.length}</span>
         </div>
         {sharedData.public_assets.length === 0 ? (
-          <p className="text-[10px] text-[#505258] font-bold uppercase tracking-widest py-4 italic">No active public links</p>
+          <p className="text-[10px] text-[#505258] font-bold uppercase tracking-widest py-4 italic">Empty</p>
         ) : (
           <div className="flex flex-col gap-2">
             {sharedData.public_assets.map(item => (
@@ -81,7 +81,7 @@ const SharedVault = ({ sharedData, onRevokePublic, onRevokeAllPrivate, onManageC
                 <div className="col-span-8 md:col-span-6 flex items-center gap-3 md:gap-4 min-w-0">
                   {item.type === 'folder' ? <Folder className="text-yellow-500 w-4 h-4 shrink-0" /> : <FileText className="text-blue-400 w-4 h-4 shrink-0" />}
                   <div className="flex flex-col min-w-0 w-full">
-                    <span className="text-xs font-black text-white uppercase tracking-wider truncate block">{item.name}</span>
+                    <span className="text-xs font-black text-white tracking-wider truncate block">{item.name}</span>
                     {/* Mobile Only Date */}
                     <span className="md:hidden text-[9px] font-bold text-[#505258] uppercase tracking-widest mt-1">
                       {new Date(item.created_at).toLocaleDateString()}
@@ -108,11 +108,11 @@ const SharedVault = ({ sharedData, onRevokePublic, onRevokeAllPrivate, onManageC
       <div className="space-y-4">
         <div className="flex items-center gap-3 border-b border-[#333333] pb-2">
           <Share2 className="w-4 h-4 text-[#b5172c]" />
-          <h2 className="text-[11px] font-black uppercase tracking-[0.3em] text-[#757780]">Outgoing Authorizations</h2>
+          <h2 className="text-[11px] font-black uppercase tracking-[0.3em] text-[#757780]">Privately Shared Resources</h2>
           <span className="text-[10px] bg-[#333333] px-2 py-0.5 rounded text-white font-mono">{sharedData.sent_assets.length}</span>
         </div>
         {sharedData.sent_assets.length === 0 ? (
-          <p className="text-[10px] text-[#505258] font-bold uppercase tracking-widest py-4 italic">No active outgoing authorizations</p>
+          <p className="text-[10px] text-[#505258] font-bold uppercase tracking-widest py-4 italic">Empty</p>
         ) : (
           <div className="flex flex-col gap-2">
             {sharedData.sent_assets.map(item => (
@@ -121,8 +121,8 @@ const SharedVault = ({ sharedData, onRevokePublic, onRevokeAllPrivate, onManageC
                 <div className="col-span-7 md:col-span-6 flex items-center gap-3 md:gap-4 min-w-0">
                   {item.type === 'folder' ? <Folder className="text-yellow-500 w-4 h-4 shrink-0" /> : <FileText className="text-[#757780] w-4 h-4 shrink-0" />}
                   <div className="flex flex-col min-w-0 w-full">
-                    <span className="text-xs font-black text-white uppercase tracking-wider truncate block">{item.name}</span>
-                    <span className="text-[9px] text-green-500 font-black uppercase tracking-widest truncate block">Recipient: {item.owner_username}</span>
+                    <span className="text-xs font-black text-white tracking-wider truncate block">{item.name}</span>
+                    <span className="text-[9px] text-green-500 font-black tracking-widest truncate block">RECIPIENT: {item.owner_username}</span>
                     {/* Mobile Only Date */}
                     <span className="md:hidden text-[9px] font-bold text-[#505258] uppercase tracking-widest mt-1">
                       {new Date(item.created_at).toLocaleDateString()}

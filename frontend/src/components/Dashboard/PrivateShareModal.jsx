@@ -97,8 +97,8 @@ const PrivateShareModal = ({ isOpen, onClose, itemObj, masterKey, encryptedFolde
           <ShieldCheck className="w-5 h-5 text-[#b5172c]" /> Private Share
         </h3>
         
-        <p className="text-[#A0A0A0] text-[10px] uppercase font-bold tracking-widest mb-6 border-b border-[#333] pb-4">
-          Authorizing Access For: <span className="text-white">{itemObj.name}</span>
+        <p className="text-[#A0A0A0] text-[10px] font-bold tracking-widest mb-6 border-b border-[#333] pb-4">
+          RESOURCE: <span className="text-white">{itemObj.name}</span>
         </p>
 
         {error && <div className="mb-4 p-3 bg-red-500/10 border border-red-500/30 text-red-500 text-[10px] font-bold uppercase">{error}</div>}

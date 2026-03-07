@@ -10,9 +10,11 @@ const ManageShareModal = ({ isOpen, onClose, itemObj, onUpdate, onAddUsers }) =>
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Determine if we are dealing with a folder or a file
+  // --- THE FIX: Strict Type-Based ID Extraction ---
   const isFolder = itemObj?.type === 'folder';
-  const itemId = itemObj?.folder_file_id || itemObj?.folder_id || itemObj?.id;
+  const itemId = isFolder 
+    ? (itemObj?.folder_id || itemObj?.id) 
+    : (itemObj?.folder_file_id || itemObj?.id);
 
   useEffect(() => {
     if (isOpen && itemObj) {
