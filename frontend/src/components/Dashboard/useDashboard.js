@@ -180,12 +180,31 @@ export const useDashboard = (currentVault) => {
   };
 
   const handleRename = async (fileId, currentName) => {
-    const newName = prompt("Enter new name", currentName);
-    if (!newName) return;
+    // 1. Separate the base name from the extension
+    const lastDotIndex = currentName.lastIndexOf('.');
+    // Make sure it's an actual extension and not just a hidden file (like .env)
+    const hasExtension = lastDotIndex > 0; 
+    
+    const baseName = hasExtension ? currentName.substring(0, lastDotIndex) : currentName;
+    const extension = hasExtension ? currentName.substring(lastDotIndex) : '';
+
+    // 2. Prompt the user with ONLY the base name
+    const newBaseName = prompt(`Enter new name (the ${extension} extension is preserved):`, baseName);
+    
+    // 3. Cancel if they close the prompt or leave it blank
+    if (!newBaseName || newBaseName.trim() === '' || newBaseName === baseName) return;
+
+    // 4. Glue the extension back on!
+    const finalName = newBaseName.trim() + extension;
+
     try {
-      setFiles(files.map(f => (f.folder_file_id || f.id) === fileId ? { ...f, name: newName } : f));
-      await renameFile(fileId, newName);
-    } catch (err) { setTransferError(err?.message || 'Rename Failed'); await refreshFiles(); }
+      // 5. Update UI and Backend with the safe name
+      setFiles(files.map(f => (f.folder_file_id || f.id) === fileId ? { ...f, name: finalName } : f));
+      await renameFile(fileId, finalName);
+    } catch (err) { 
+      setTransferError(err?.message || 'Rename Failed'); 
+      await refreshFiles(); 
+    }
   };
 
   const handleMove = async (fileObj, targetFolderId) => {

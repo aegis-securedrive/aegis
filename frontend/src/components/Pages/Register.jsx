@@ -13,11 +13,27 @@ const Register = () => {
   const [formData, setFormData] = useState({ email: '', username: '', password: '', confirmPassword: '' });
   const [status, setStatus] = useState({ error: '' });
 
+  // --- THE FIX: Real-time Password Validation Requirements ---
+  const requirements = {
+    length: formData.password.length >= 8,
+    uppercase: /[A-Z]/.test(formData.password),
+    lowercase: /[a-z]/.test(formData.password),
+    number: /[0-9]/.test(formData.password),
+    special: /[@$!%*?&#^_-]/.test(formData.password),
+  };
+
+  const isPasswordValid = Object.values(requirements).every(Boolean);
+  const passwordsMatch = formData.password === formData.confirmPassword && formData.password.length > 0;
+  const isFormValid = formData.email && formData.username && isPasswordValid && passwordsMatch;
+
   const handleRegister = async (e) => {
     e.preventDefault();
     const startTime = Date.now();
 
-    if (formData.password !== formData.confirmPassword) {
+    if (!isPasswordValid) {
+      return setStatus({ error: "PROTOCOL ERROR: PASSWORD DOES NOT MEET SECURITY REQUIREMENTS" });
+    }
+    if (!passwordsMatch) {
       return setStatus({ error: "PROTOCOL ERROR: PASSWORDS DO NOT MATCH" });
     }
 
@@ -93,6 +109,7 @@ const Register = () => {
                   <label className="text-[11px] font-black text-[#e0e0e0] uppercase tracking-[0.2em] ml-1">Email Address</label>
                   <input
                     type="email" required placeholder="operator@aegis.sys"
+                    value={formData.email}
                     className="w-full bg-[#1A1A1A]/60 border border-[#333333] px-4 py-4 text-white focus:border-[#b5172c] outline-none text-sm tracking-widest transition-all"
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                   />
@@ -102,6 +119,7 @@ const Register = () => {
                   <label className="text-[11px] font-black text-[#e0e0e0] uppercase tracking-[0.2em] ml-1">UserName</label>
                   <input
                     type="text" required placeholder="username"
+                    value={formData.username}
                     className="w-full bg-[#1A1A1A]/60 border border-[#333333] px-4 py-4 text-white focus:border-[#b5172c] outline-none text-sm tracking-widest transition-all"
                     onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                   />
@@ -111,15 +129,37 @@ const Register = () => {
                   <label className="text-[11px] font-black text-[#e0e0e0] uppercase tracking-[0.2em] ml-1">Password</label>
                   <input
                     type="password" required
+                    value={formData.password}
                     className="w-full bg-[#1A1A1A]/60 border border-[#333333] px-4 py-4 text-white focus:border-[#b5172c] outline-none text-xs tracking-widest transition-all"
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                   />
+                  {/* REAL-TIME PASSWORD CHECKLIST */}
+                  {formData.password.length > 0 && (
+                    <div className="pt-2 pl-1 space-y-1 text-[9px] font-bold uppercase tracking-widest">
+                      <p className={`transition-colors duration-300 ${requirements.length ? "text-green-500" : "text-[#757780]"}`}>
+                        {requirements.length ? '✓' : '○'} 8+ Characters
+                      </p>
+                      <p className={`transition-colors duration-300 ${requirements.uppercase ? "text-green-500" : "text-[#757780]"}`}>
+                        {requirements.uppercase ? '✓' : '○'} 1 Uppercase Letter
+                      </p>
+                      <p className={`transition-colors duration-300 ${requirements.lowercase ? "text-green-500" : "text-[#757780]"}`}>
+                        {requirements.lowercase ? '✓' : '○'} 1 Lowercase Letter
+                      </p>
+                      <p className={`transition-colors duration-300 ${requirements.number ? "text-green-500" : "text-[#757780]"}`}>
+                        {requirements.number ? '✓' : '○'} 1 Number
+                      </p>
+                      <p className={`transition-colors duration-300 ${requirements.special ? "text-green-500" : "text-[#757780]"}`}>
+                        {requirements.special ? '✓' : '○'} 1 Special Character
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-2">
                   <label className="text-[11px] font-black text-[#e0e0e0] uppercase tracking-[0.2em] ml-1">Confirm Password</label>
                   <input
                     type="password" required
+                    value={formData.confirmPassword}
                     className="w-full bg-[#1A1A1A]/60 border border-[#333333] px-4 py-4 text-white focus:border-[#b5172c] outline-none text-xs tracking-widest transition-all"
                     onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
                   />
@@ -127,7 +167,12 @@ const Register = () => {
 
                 <button
                   type="submit"
-                  className="w-full py-5 mt-6 bg-[#b5172c] hover:bg-[#8B1222] text-white font-black text-sm transition-all uppercase tracking-[0.3em] border-b-4 border-[#710f1c] active:translate-y-1 cursor-pointer"
+                  disabled={!isFormValid}
+                  className={`w-full py-5 mt-6 font-black text-sm transition-all uppercase tracking-[0.3em] border-b-4 active:translate-y-1 ${
+                    isFormValid 
+                      ? "bg-[#b5172c] hover:bg-[#8B1222] text-white border-[#710f1c] cursor-pointer" 
+                      : "bg-[#333333] text-[#757780] border-[#1a1a1a] cursor-not-allowed"
+                  }`}
                 >
                   <span className="relative z-10">Sign Up</span>
                 </button>
