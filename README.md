@@ -4,6 +4,7 @@ Aegis is a secure file storage and sharing platform. It applies multiple layers 
 https://aegisdrive.app/
 ## Installation
 Requires Docker
+
 Requires Environment Variables (template below)
 
 Build and Run (Local):
@@ -86,7 +87,9 @@ PART_UPLOAD_SIZE=10485760
 
 ## Team
 [Pranjal Gaur (2024BCS-052)](https://github.com/Pixel-7777)
+
 [Shiv Thanmay (2024IMG-041)](https://github.com/Shiv-th)
+
 [Sridhar Manokaran (2024IMG-045)](https://github.com/sridhar1923)
 
 ## Mentor
