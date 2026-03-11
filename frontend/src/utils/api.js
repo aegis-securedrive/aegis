@@ -87,12 +87,13 @@ export async function moveFile(folderFileId, targetFolderId, newEncryptedKey) {
     method: "PATCH",
     body: JSON.stringify({
       target_folder_id: targetFolderId,
-      encrypted_file_key: newEncryptedKey
+      new_encrypted_file_key: newEncryptedKey
     })
   });
   if (!res.ok) {
     const e = await res.json().catch(() => ({}));
-    throw new Error(e.detail || "Move failed");
+    const message = typeof e.detail === 'string' ? e.detail : JSON.stringify(e.detail);
+    throw new Error(message || "Move failed");
   }
   return res.json();
 }

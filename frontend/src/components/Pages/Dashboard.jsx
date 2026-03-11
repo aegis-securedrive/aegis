@@ -10,6 +10,7 @@ import ShareModal from '../Dashboard/ShareModal';
 import LogoutOverlay from '../Dashboard/LogoutOverlay';
 import PrivateShareModal from '../Dashboard/PrivateShareModal';
 import ManageShareModal from '../Dashboard/ManageShareModal';
+import AegisModal from '../Dashboard/AegisModal';
 import { useDashboard } from '../Dashboard/useDashboard';
 
 const Dashboard = () => {
@@ -21,14 +22,15 @@ const Dashboard = () => {
     uploading, downloadingId, transferError, setTransferError,
     shareModel, setShareModel, fileInputRef,
     handleUploadClick, handleFileChange, handleDownload, handleDelete, handleRename, handleMove,
-    handlePrivateDownload, setPrivateShareItem, privateShareItem, managingItem, setManagingItem,
+    handlePrivateDownload, handleDetails, setPrivateShareItem, privateShareItem, managingItem, setManagingItem,
     handleRevokeAllPrivate, refreshFiles,
-    handleCreateFolder, handleFolderAction, handleMakePublic, handleRevokePublic, handleLogout
+    handleCreateFolder, handleFolderAction, handleMakePublic, handleRevokePublic, handleLogout,
+    modalConfig, closeModal
   } = useDashboard(currentVault);
 
   const [activeMenu, setActiveMenu] = useState(null);
   const [activeShareMenu, setActiveShareMenu] = useState(null);
-  
+
   // NEW: State to control the mobile sidebar
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -50,8 +52,8 @@ const Dashboard = () => {
       const parent = folderList.find(f => f.folder_id === file.folder_id || f.id === file.folder_id);
       return parent?.encrypted_folder_key;
     }
-    return currentVault === 'root' 
-      ? rootFolder?.encrypted_folder_key 
+    return currentVault === 'root'
+      ? rootFolder?.encrypted_folder_key
       : folderList.find(f => f.folder_id === currentVault || f.id === currentVault)?.encrypted_folder_key;
   };
 
@@ -61,21 +63,21 @@ const Dashboard = () => {
 
         {/* NEW: Mobile Overlay Backdrop */}
         {isMobileMenuOpen && (
-          <div 
-            className="fixed inset-0 bg-black/80 z-40 md:hidden backdrop-blur-sm" 
+          <div
+            className="fixed inset-0 bg-black/80 z-40 md:hidden backdrop-blur-sm"
             onClick={() => setIsMobileMenuOpen(false)}
           />
         )}
 
         {/* Pass mobile states to Sidebar */}
-        <Sidebar 
-          currentVault={currentVault} user={user} stage={stage} onLogout={handleLogout} 
+        <Sidebar
+          currentVault={currentVault} user={user} stage={stage} onLogout={handleLogout}
           isMobileMenuOpen={isMobileMenuOpen} setIsMobileMenuOpen={setIsMobileMenuOpen}
         />
 
         <main className="flex-1 flex flex-col bg-[#1e1e1e] w-full overflow-hidden">
           {/* Pass toggle function to Header */}
-          <Header 
+          <Header
             currentVault={currentVault} folderList={folderList}
             onCreateFolder={handleCreateFolder} onUploadClick={handleUploadClick}
             fileInputRef={fileInputRef} onFileChange={handleFileChange}
@@ -93,13 +95,13 @@ const Dashboard = () => {
             )}
 
             {currentVault === 'shared' ? (
-              <SharedVault 
-                sharedData={sharedData} 
-                onRevokePublic={handleRevokePublic} 
-                onRevokeAllPrivate={handleRevokeAllPrivate} 
+              <SharedVault
+                sharedData={sharedData}
+                onRevokePublic={handleRevokePublic}
+                onRevokeAllPrivate={handleRevokeAllPrivate}
                 onManageClick={(item) => setManagingItem(item)} // <-- Changed here
                 onPrivateDownload={handlePrivateDownload}
-                downloadingId={downloadingId} 
+                downloadingId={downloadingId}
               />
             ) : (
               files.length === 0 ? (
@@ -119,8 +121,8 @@ const Dashboard = () => {
                   </div>
 
                   {files.map((f) => (
-                    <FileRow 
-                      key={f.id ||f.folder_id || f.folder_file_id} f={f} formatFileSize={formatFileSize} masterKey={masterKey}
+                    <FileRow
+                      key={f.id || f.folder_id || f.folder_file_id} f={f} formatFileSize={formatFileSize} masterKey={masterKey}
                       downloadingId={downloadingId} handleDownload={handleDownload}
                       activeMenu={activeMenu} setActiveMenu={setActiveMenu}
                       activeShareMenu={activeShareMenu} setActiveShareMenu={setActiveShareMenu}
@@ -128,13 +130,13 @@ const Dashboard = () => {
                       onPrivateShareClick={() => setPrivateShareItem(f)}
                       handleFolderAction={(action, folder) => {
                         if (action === 'moveFile') {
-                          const targetId = prompt("Enter Target Folder ID:");
-                          if (targetId) handleMove(f, targetId);
+                          handleMove(f);
                         } else {
                           handleFolderAction(action, folder);
                         }
                       }}
                       handleRename={handleRename} handleDelete={handleDelete}
+                      handleDetails={handleDetails}
                     />
                   ))}
                 </div>
@@ -145,23 +147,36 @@ const Dashboard = () => {
       </div>
 
       <ShareModal shareModel={shareModel} setShareModel={setShareModel} />
-      <PrivateShareModal 
-        isOpen={!!privateShareItem} 
-        onClose={() => setPrivateShareItem(null)} 
-        itemObj={privateShareItem} 
-        masterKey={masterKey} 
-        encryptedFolderKey={getFolderKeyForModal(privateShareItem)} 
+      <PrivateShareModal
+        isOpen={!!privateShareItem}
+        onClose={() => setPrivateShareItem(null)}
+        itemObj={privateShareItem}
+        masterKey={masterKey}
+        encryptedFolderKey={getFolderKeyForModal(privateShareItem)}
       />
 
-      <ManageShareModal 
-        isOpen={!!managingItem} 
-        onClose={() => setManagingItem(null)} 
-        itemObj={managingItem} 
-        onUpdate={refreshFiles} 
-        onAddUsers={() => { 
-          setPrivateShareItem(managingItem); 
-          setManagingItem(null); 
-        }} 
+      <ManageShareModal
+        isOpen={!!managingItem}
+        onClose={() => setManagingItem(null)}
+        itemObj={managingItem}
+        onUpdate={refreshFiles}
+        onAddUsers={() => {
+          setPrivateShareItem(managingItem);
+          setManagingItem(null);
+        }}
+      />
+      <AegisModal
+        isOpen={modalConfig.isOpen}
+        onClose={closeModal}
+        title={modalConfig.title}
+        message={modalConfig.message}
+        type={modalConfig.type}
+        inputValue={modalConfig.inputValue}
+        onConfirm={modalConfig.onConfirm}
+        icon={modalConfig.icon}
+        folders={modalConfig.folders}
+        details={modalConfig.details}
+        initialSelectedId={modalConfig.initialSelectedId}
       />
       <LogoutOverlay stage={stage} />
     </div>
