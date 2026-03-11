@@ -8,30 +8,31 @@ import { decryptFolderKey, generateAndEncryptFolderKey } from '../../utils/folde
 import { shareFilePublicly, downloadPrivateFile } from '../../utils/shareTransfer';
 import { getFolderTree, makeFolderPublic, makeFolderPrivate } from '../../utils/api';
 import { buildHierarchicalPayload } from '../../utils/shareTransfer';
+import { Trash2, Edit2, FolderInput, FolderPlus, Info, AlertTriangle } from 'lucide-react';
 
 // --- HELPER: Read directly from IndexedDB ---
 const getFromAegisDB = (key) => {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open("AegisDB");
-    
+
     request.onerror = () => reject("Failed to open AegisDB");
-    
+
     request.onsuccess = (event) => {
       const db = event.target.result;
       if (!db.objectStoreNames.contains("session")) {
         db.close(); // <--- ADD THIS
         return resolve(null);
       }
-      
+
       const transaction = db.transaction(["session"], "readonly");
       const store = transaction.objectStore("session");
       const getReq = store.get(key);
-      
+
       getReq.onsuccess = () => {
         resolve(getReq.result);
         db.close(); // <--- ADD THIS
       };
-      
+
       getReq.onerror = () => {
         reject("Failed to read key from session store");
         db.close(); // <--- ADD THIS
@@ -53,16 +54,43 @@ export const useDashboard = (currentVault) => {
   const [uploading, setUploading] = useState(false);
   const [downloadingId, setDownloadingId] = useState(null);
   const [transferError, setTransferError] = useState('');
-  
+
   // UI States managed by hook for convenience
   const [shareModel, setShareModel] = useState({ open: false, link: '', fileName: '' });
   const [managingItem, setManagingItem] = useState(null);
   const [privateShareItem, setPrivateShareItem] = useState(null);
   const fileInputRef = useRef(null);
 
+  // Modal State
+  const [modalConfig, setModalConfig] = useState({
+    isOpen: false,
+    title: '',
+    message: '',
+    type: 'confirm',
+    inputValue: '',
+    folders: [],
+    details: [],
+    initialSelectedId: null,
+    onConfirm: () => { },
+    icon: Info
+  });
+
+  const openModal = (config) => {
+    setModalConfig(prev => ({
+      ...prev,
+      ...config,
+      folders: config.folders || folderList,
+      isOpen: true
+    }));
+  };
+
+  const closeModal = () => {
+    setModalConfig(prev => ({ ...prev, isOpen: false }));
+  };
+
   // Caches
   const folderListCache = useRef({ data: [], timestamp: 0 });
-  const folderContentCache = useRef({}); 
+  const folderContentCache = useRef({});
   const CACHE_DURATION = 5 * 60 * 1000;
 
   // --- DATA FETCHING ---
@@ -85,6 +113,19 @@ export const useDashboard = (currentVault) => {
     } catch (e) { setTransferError(e?.message || 'Failed to refresh files'); }
   };
 
+  const refreshFolders = async () => {
+    try {
+      folderListCache.current = { data: [], timestamp: 0 };
+      const list = await getFoldersMe();
+      setFolderList(list);
+      folderListCache.current = { data: list, timestamp: Date.now() };
+      const root = list.find((f) => f.parent_id == null);
+      if (root) setRootFolder(root);
+    } catch (e) {
+      console.error("Folder refresh failed:", e);
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -99,7 +140,7 @@ export const useDashboard = (currentVault) => {
         }
         if (cancelled) return;
         setFolderList(list);
-        
+
         const root = list.find((f) => f.parent_id == null);
         if (root) setRootFolder(root);
 
@@ -157,7 +198,7 @@ export const useDashboard = (currentVault) => {
       await uploadFile(file, { folderId: targetId, encryptedFolderKey: targetKey }, masterKey);
       if (folderContentCache.current[targetId]) delete folderContentCache.current[targetId];
       await refreshFiles();
-    } catch (err) { setTransferError(err?.message || 'Upload failed'); } 
+    } catch (err) { setTransferError(err?.message || 'Upload failed'); }
     finally { setUploading(false); }
   };
 
@@ -165,98 +206,203 @@ export const useDashboard = (currentVault) => {
     if (!masterKey || downloadingId) return;
     setDownloadingId(folderFileId);
     setTransferError('');
-    try { await downloadFile(folderFileId, masterKey); } 
-    catch (err) { setTransferError(err?.message || 'Download failed'); } 
+    try { await downloadFile(folderFileId, masterKey); }
+    catch (err) { setTransferError(err?.message || 'Download failed'); }
     finally { setDownloadingId(null); }
   };
 
   const handleDelete = async (fileId) => {
-    if (!confirm("Confirm to Delete this file")) return;
-    try {
-      setFiles(files.filter(f => (f.folder_file_id || f.id) !== fileId));
-      await deleteFile(fileId);
-      await refreshFiles();
-    } catch (err) { setTransferError(err?.message || 'Deletion Failed'); await refreshFiles(); }
+    openModal({
+      title: 'Confirm Deletion',
+      message: 'Are you sure you want to permanently delete this file? This action cannot be undone.',
+      type: 'confirm',
+      icon: Trash2,
+      onConfirm: async () => {
+        try {
+          setFiles(files.filter(f => (f.folder_file_id || f.id) !== fileId));
+          await deleteFile(fileId);
+          await refreshFiles();
+        } catch (err) {
+          setTransferError(err?.message || 'Deletion Failed');
+          await refreshFiles();
+        }
+      }
+    });
   };
 
   const handleRename = async (fileId, currentName) => {
-    // 1. Separate the base name from the extension
     const lastDotIndex = currentName.lastIndexOf('.');
-    // Make sure it's an actual extension and not just a hidden file (like .env)
-    const hasExtension = lastDotIndex > 0; 
-    
+    const hasExtension = lastDotIndex > 0;
     const baseName = hasExtension ? currentName.substring(0, lastDotIndex) : currentName;
     const extension = hasExtension ? currentName.substring(lastDotIndex) : '';
 
-    // 2. Prompt the user with ONLY the base name
-    const newBaseName = prompt(`Enter new name (the ${extension} extension is preserved):`, baseName);
-    
-    // 3. Cancel if they close the prompt or leave it blank
-    if (!newBaseName || newBaseName.trim() === '' || newBaseName === baseName) return;
-
-    // 4. Glue the extension back on!
-    const finalName = newBaseName.trim() + extension;
-
-    try {
-      // 5. Update UI and Backend with the safe name
-      setFiles(files.map(f => (f.folder_file_id || f.id) === fileId ? { ...f, name: finalName } : f));
-      await renameFile(fileId, finalName);
-    } catch (err) { 
-      setTransferError(err?.message || 'Rename Failed'); 
-      await refreshFiles(); 
-    }
+    openModal({
+      title: 'Rename File',
+      message: `Enter a new name for the file. The ${extension} extension will be preserved.`,
+      type: 'input',
+      inputValue: baseName,
+      icon: Edit2,
+      onConfirm: async (newBaseName) => {
+        if (!newBaseName || newBaseName.trim() === '' || newBaseName === baseName) return;
+        const finalName = newBaseName.trim() + extension;
+        try {
+          setFiles(files.map(f => (f.folder_file_id || f.id) === fileId ? { ...f, name: finalName } : f));
+          await renameFile(fileId, finalName);
+          await refreshFiles();
+        } catch (err) {
+          setTransferError(err?.message || 'Rename Failed');
+          await refreshFiles();
+        }
+      }
+    });
   };
 
   const handleMove = async (fileObj, targetFolderId) => {
     if (!masterKey) return;
-    const targetFolder = folderList.find(f => f.folder_id === targetFolderId);
-    if (!targetFolder) return setTransferError("Target folder not found.");
 
-    try {
-      const sourceFolderKey = await decryptFolderKey(rootFolder.encrypted_folder_key, masterKey);
-      const rawFileKey = await decryptKeyWithFolderKey(fileObj.encrypted_folder_key, sourceFolderKey);
-      const targetFolderKey = await decryptKeyWithFolderKey(targetFolder.encrypted_folder_key, masterKey);
-      const newEncryptedKeyObj = await encryptKeyWithFolderKey(rawFileKey, targetFolderKey);
-      
-      await moveFile(fileObj.folder_file_id || fileObj.id, targetFolderId, JSON.stringify(newEncryptedKeyObj));
-      
-      setFiles(files.filter(f => (f.folder_file_id || f.id) !== (fileObj.folder_file_id || fileObj.id)));
-      if (folderContentCache.current[targetFolderId]) delete folderContentCache.current[targetFolderId];
-      alert("File moved successfully!");
-    } catch (err) { setTransferError(err?.message || 'Failed to move file'); }
+    const executeMove = async (targetId) => {
+      // If targetId is null, it means we are moving to Root
+      const targetFolder = targetId === null ? rootFolder : folderList.find(f => f.folder_id === targetId || f.id === targetId);
+      if (!targetFolder) return setTransferError("Target folder not found.");
+
+      const actualTargetId = targetFolder.folder_id || targetFolder.id;
+
+      try {
+        // Identify source folder to get its key
+        const sourceFolderId = fileObj.folder_id;
+        const sourceFolder = folderList.find(f => f.folder_id === sourceFolderId || f.id === sourceFolderId) || rootFolder;
+
+        if (!sourceFolder) throw new Error("Source folder not found.");
+
+        const sourceFolderKey = await decryptFolderKey(sourceFolder.encrypted_folder_key, masterKey);
+        const rawFileKey = await decryptKeyWithFolderKey(fileObj.encrypted_folder_key, sourceFolderKey);
+
+        // Fix: Folder keys are encrypted with masterKey, use decryptFolderKey
+        const targetFolderKey = await decryptFolderKey(targetFolder.encrypted_folder_key, masterKey);
+        const newEncryptedKeyObj = await encryptKeyWithFolderKey(rawFileKey, targetFolderKey);
+
+        await moveFile(fileObj.folder_file_id || fileObj.id, actualTargetId, JSON.stringify(newEncryptedKeyObj));
+
+        setFiles(files.filter(f => (f.folder_file_id || f.id) !== (fileObj.folder_file_id || fileObj.id)));
+        if (folderContentCache.current[targetId]) delete folderContentCache.current[targetId];
+        if (folderContentCache.current[sourceFolderId]) delete folderContentCache.current[sourceFolderId];
+      } catch (err) {
+        console.error("Move error:", err);
+        setTransferError(err?.message || 'Failed to move file');
+      }
+    };
+
+    if (targetFolderId !== undefined) {
+      executeMove(targetFolderId);
+    } else {
+      openModal({
+        title: 'Move File',
+        message: 'Select a destination folder to move this file.',
+        type: 'folderSelect',
+        folders: folderList,
+        icon: FolderInput,
+        onConfirm: (id) => {
+          // Allow id to be null (Root)
+          executeMove(id);
+        }
+      });
+    }
   };
 
   // --- FOLDER ACTIONS ---
   const handleCreateFolder = async () => {
     if (!masterKey || !rootFolder) return;
-    const name = prompt("Enter Folder Name:");
-    if (!name) return;
 
-    try {
-      let parentFolderId = currentVault === 'root' ? rootFolder.folder_id : currentVault;
-      const keyData = generateAndEncryptFolderKey(masterKey);
-      const newFolder = await createFolder({ name, parent_folder_id: parentFolderId, encrypted_folder_key: JSON.stringify(keyData) });
-      
-      const updatedList = [...folderList, newFolder];
-      setFolderList(updatedList);
-      folderListCache.current = { data: updatedList, timestamp: Date.now() };
-      await refreshFiles();
-    } catch (err) { setTransferError(err?.message || 'Failed to create folder'); }
+    openModal({
+      title: 'Create Folder',
+      message: 'Enter a name for the new folder.',
+      type: 'input',
+      icon: FolderPlus,
+      onConfirm: async (name) => {
+        if (!name) return;
+        try {
+          let parentFolderId = currentVault === 'root' ? rootFolder.folder_id : currentVault;
+          const keyData = generateAndEncryptFolderKey(masterKey);
+          const newFolder = await createFolder({ name, parent_folder_id: parentFolderId, encrypted_folder_key: JSON.stringify(keyData) });
+
+          await refreshFolders();
+          await refreshFiles();
+        } catch (err) { setTransferError(err?.message || 'Failed to create folder'); }
+      }
+    });
   };
 
   const handleFolderAction = async (action, folderObj) => {
     const folderId = folderObj.folder_id;
     try {
       if (action === 'rename') {
-        const newName = prompt("Enter new name", folderObj.name);
-        if (newName) { await renameFolder(folderId, newName); await refreshFiles(); }
+        openModal({
+          title: 'Rename Folder',
+          message: 'Enter a new name for the folder.',
+          type: 'input',
+          inputValue: folderObj.name,
+          icon: Edit2,
+          onConfirm: async (newName) => {
+            if (newName && newName !== folderObj.name) {
+              await renameFolder(folderId, newName);
+              await refreshFolders();
+              await refreshFiles();
+            }
+          }
+        });
       } else if (action === 'delete') {
-        if (confirm("Delete folder and all contents?")) { await deleteFolder(folderId); await refreshFiles(); }
+        openModal({
+          title: 'Delete Folder',
+          message: 'Are you sure you want to delete this folder and all its contents? This cannot be undone.',
+          type: 'confirm',
+          icon: Trash2,
+          onConfirm: async () => {
+            await deleteFolder(folderId);
+            await refreshFolders();
+            await refreshFiles();
+          }
+        });
       } else if (action === 'move') {
-        const targetParentId = prompt("Enter Target Folder ID:");
-        if (targetParentId) { await moveFolder(folderId, targetParentId); await refreshFiles(); }
+        openModal({
+          title: 'Move Folder',
+          message: 'Select a destination folder to move this folder into.',
+          type: 'folderSelect',
+          // Filter out the current folder to prevent moving into itself
+          folders: folderList.filter(f => f.folder_id !== folderId && f.id !== folderId),
+          icon: FolderInput,
+          onConfirm: async (targetParentId) => {
+            // targetParentId can be null for Root
+            const finalParentId = targetParentId || rootFolder.folder_id;
+            await moveFolder(folderId, finalParentId);
+            await refreshFolders();
+            await refreshFiles();
+          }
+        });
       }
     } catch (err) { setTransferError(err?.message || 'Folder action failed'); await refreshFiles(); }
+  };
+
+  const handleDetails = (itemObj) => {
+    const isFile = itemObj.type !== 'folder';
+    const creationDate = new Date(itemObj.created_at || Date.now());
+
+    const detailsData = [
+      { label: 'Name', value: itemObj.name },
+      { label: 'Type', value: isFile ? 'File' : 'Folder' },
+      { label: 'Size', value: itemObj.size ? (typeof formatFileSize === 'function' ? formatFileSize(itemObj.size) : `${(itemObj.size / 1024).toFixed(2)} KB`) : '—' },
+      { label: 'Created', value: creationDate.toLocaleString() },
+      { label: 'ID', value: itemObj.folder_file_id || itemObj.folder_id || itemObj.id },
+      { label: 'Status', value: Boolean(itemObj.public) ? 'Public' : 'Private' }
+    ];
+
+    openModal({
+      title: isFile ? 'File Details' : 'Folder Details',
+      message: 'System metadata and cryptographic status overview.',
+      type: 'details',
+      details: detailsData,
+      icon: Info,
+      confirmText: 'OK'
+    });
   };
 
   // --- SHARE ACTIONS ---
@@ -265,10 +411,10 @@ export const useDashboard = (currentVault) => {
     try {
       const isFile = itemObj.type !== 'folder';
       let link = '';
-      
+
       // --- THE CACHE BUSTER ---
       // Force all folders to fetch fresh data on next visit
-      folderContentCache.current = {}; 
+      folderContentCache.current = {};
 
       if (isFile) {
         let targetFolder = currentVault === 'root' ? rootFolder : folderList.find(f => f.folder_id === currentVault);
@@ -281,35 +427,35 @@ export const useDashboard = (currentVault) => {
         link = `${window.location.origin}/share/folder/${folderId}#${shareKeyHex}`;
       }
 
-      setFiles(prevFiles => prevFiles.map(f => 
-        (f.folder_file_id || f.folder_id || f.id) === (itemObj.folder_file_id || itemObj.folder_id || itemObj.id) 
-          ? { ...f, public: true, public_encrypted_key_hash: isFile ? "pending" : null, public_folder_key: !isFile ? "pending" : null } 
+      setFiles(prevFiles => prevFiles.map(f =>
+        (f.folder_file_id || f.folder_id || f.id) === (itemObj.folder_file_id || itemObj.folder_id || itemObj.id)
+          ? { ...f, public: true, public_encrypted_key_hash: isFile ? "pending" : null, public_folder_key: !isFile ? "pending" : null }
           : f
       ));
 
       setShareModel({ open: true, link, fileName: itemObj.name });
       refreshFiles();
 
-    } catch (err) { 
+    } catch (err) {
       console.error("Public sharing error:", err);
-      setTransferError(err.message || "Sharing failed"); 
+      setTransferError(err.message || "Sharing failed");
     }
   };
 
-  
-  
+
+
   const handleRevokePublic = async (itemObj) => {
     try {
       const isFile = itemObj.type !== 'folder';
       const itemId = itemObj.folder_file_id || itemObj.folder_id || itemObj.id;
 
       // Force the cache buster
-      folderContentCache.current = {}; 
+      folderContentCache.current = {};
 
       // 1. Optimistically update the Root Vault UI
-      setFiles(prevFiles => prevFiles.map(f => 
-        (f.folder_file_id || f.folder_id || f.id) === itemId 
-          ? { ...f, public: false, public_folder_key: null, public_encrypted_key_hash: null } 
+      setFiles(prevFiles => prevFiles.map(f =>
+        (f.folder_file_id || f.folder_id || f.id) === itemId
+          ? { ...f, public: false, public_folder_key: null, public_encrypted_key_hash: null }
           : f
       ));
 
@@ -325,48 +471,48 @@ export const useDashboard = (currentVault) => {
       } else {
         await makeFolderPrivate(itemId);
       }
-      
+
       await refreshFiles(); // Added 'await' to prevent race conditions
 
-    } catch (err) { 
+    } catch (err) {
       console.error("Revocation error:", err);
-      setTransferError(err.message || "Revocation failed"); 
+      setTransferError(err.message || "Revocation failed");
       await refreshFiles(); // Revert UI if the server fails
     }
   };
-  
+
   const handleRevokeAllPrivate = async (itemObj) => {
-    if (!window.confirm("Are you sure you want to revoke access for ALL operators?")) return;
-    try {
-      const isFolder = itemObj.type === 'folder';
-      
-      // Since this is ONLY triggered from the Shared Vault, the ID is always 'id'
-      const itemId = itemObj.id;
-
-      folderContentCache.current = {}; 
-
-      // Optimistically update the Shared Vault UI
-      setSharedData(prev => ({
-        ...prev,
-        sent_assets: prev.sent_assets.filter(asset => asset.id !== itemId)
-      }));
-
-      if (isFolder) {
-        await revokeAllFolderShares(itemId);
-      } else {
-        await revokeAllShares(itemId);
+    openModal({
+      title: 'Revoke All Access',
+      message: 'Are you sure you want to revoke access for ALL operators? They will no longer be able to access this item.',
+      type: 'confirm',
+      icon: AlertTriangle,
+      onConfirm: async () => {
+        try {
+          const isFolder = itemObj.type === 'folder';
+          const itemId = itemObj.id;
+          folderContentCache.current = {};
+          setSharedData(prev => ({
+            ...prev,
+            sent_assets: prev.sent_assets.filter(asset => asset.id !== itemId)
+          }));
+          if (isFolder) {
+            await revokeAllFolderShares(itemId);
+          } else {
+            await revokeAllShares(itemId);
+          }
+          await refreshFiles();
+        } catch (err) {
+          setTransferError(err.message || "Failed to revoke all access.");
+          await refreshFiles();
+        }
       }
-      
-      await refreshFiles(); 
-    } catch (err) {
-      setTransferError(err.message || "Failed to revoke all access.");
-      await refreshFiles(); 
-    }
+    });
   };
 
   const handlePrivateDownload = async (fileId) => {
     if (!masterKey || downloadingId) return;
-    
+
     setDownloadingId(fileId);
     setTransferError('');
 
@@ -386,7 +532,7 @@ export const useDashboard = (currentVault) => {
       // 2. ROBUST UNWRAPPING: Handle double or triple stringified JSON
       let parsedRsaKey = rawRsaKey;
       let parseAttempts = 0;
-      
+
       // Keep parsing as long as it's a string, up to 3 times
       while (typeof parsedRsaKey === 'string' && parseAttempts < 3) {
         try {
@@ -406,7 +552,7 @@ export const useDashboard = (currentVault) => {
       // 3. Execute the Zero-Knowledge Download Pipeline
       // Pass the fully parsed object instead of the string!
       await downloadPrivateFile(fileId, masterKey, parsedRsaKey);
-      
+
     } catch (err) {
       console.error("Private download error: ", err);
       setTransferError(err?.message || 'Private download failed.');
@@ -420,7 +566,7 @@ export const useDashboard = (currentVault) => {
     if (stage === 'processing') return;
     setStage('processing');
     setTimeout(async () => {
-      try { await logout(); setStage('idle'); navigate('/'); } 
+      try { await logout(); setStage('idle'); navigate('/'); }
       catch (error) { setStage('idle'); }
     }, 3900);
   };
@@ -430,8 +576,9 @@ export const useDashboard = (currentVault) => {
     uploading, downloadingId, transferError, setTransferError,
     shareModel, setShareModel, fileInputRef,
     handleUploadClick, handleFileChange, handleDownload, handleDelete, handleRename, handleMove,
-    handlePrivateDownload,
+    handlePrivateDownload, handleDetails,
     handleRevokeAllPrivate, managingItem, setManagingItem, privateShareItem, setPrivateShareItem, refreshFiles,
-    handleCreateFolder, handleFolderAction, handleMakePublic, handleRevokePublic, handleLogout
+    handleCreateFolder, handleFolderAction, handleMakePublic, handleRevokePublic, handleLogout,
+    modalConfig, closeModal
   };
 };
